@@ -3,11 +3,17 @@ use std::mem::size_of;
 use log::error;
 
 use crate::{
-    core::{posting_list::encoder::VIntDecoder, BlockDecoder, PostingListError, QuantizedParam, QuantizedWeight, COMPRESSION_BLOCK_SIZE},
+    core::{
+        posting_list::encoder::VIntDecoder, BlockDecoder, PostingListError, QuantizedParam,
+        QuantizedWeight, COMPRESSION_BLOCK_SIZE,
+    },
     RowId,
 };
 
-use super::{CompressedBlockType, CompressedPostingList, ExtendedCompressedPostingBlock, SimpleCompressedPostingBlock};
+use super::{
+    CompressedBlockType, CompressedPostingList, ExtendedCompressedPostingBlock,
+    SimpleCompressedPostingBlock,
+};
 
 #[derive(Default, Debug, Clone)]
 pub struct CompressedPostingListView<'a, TW>
@@ -37,7 +43,15 @@ where
         row_ids_count: RowId,
         max_row_id: Option<RowId>,
     ) -> Self {
-        Self { row_ids_compressed, simple_blocks, extended_blocks, compressed_block_type, quantization_params: quantized_params, row_ids_count, max_row_id }
+        Self {
+            row_ids_compressed,
+            simple_blocks,
+            extended_blocks,
+            compressed_block_type,
+            quantization_params: quantized_params,
+            row_ids_count,
+            max_row_id,
+        }
     }
 
     pub fn last_id(&self) -> Option<RowId> {
@@ -64,20 +78,26 @@ where
         &self,
         decoder: &mut BlockDecoder,
         row_ids_uncompressed_in_block: &mut Vec<RowId>,
-        row_ids_offset_start: usize,  // Current block's left offset in [`self.row_ids_compressed`]
-        row_ids_offset_end: usize,    // Current block's right offset in [`self.row_ids_compressed`]
-        row_ids_count: u8,            // How many row_ids (elements) in current block.
-        row_id_start: RowId,          // The smallest row_id in current block.
-        num_bits: u8,                 // Useful for current block uncompress, each block's `num_bits` may not same.
+        row_ids_offset_start: usize, // Current block's left offset in [`self.row_ids_compressed`]
+        row_ids_offset_end: usize,   // Current block's right offset in [`self.row_ids_compressed`]
+        row_ids_count: u8,           // How many row_ids (elements) in current block.
+        row_id_start: RowId,         // The smallest row_id in current block.
+        num_bits: u8, // Useful for current block uncompress, each block's `num_bits` may not same.
         row_ids_compressed_size: u16, // We record `row_ids` data_size of all blocks
     ) -> Result<(), PostingListError> {
         // We will uncompress bytes in [`row_ids_compressed_in_block`] into [`row_ids_uncompressed_in_block`]
-        let row_ids_compressed_in_block: &[u8] = &self.row_ids_compressed[row_ids_offset_start..row_ids_offset_end];
+        let row_ids_compressed_in_block: &[u8] =
+            &self.row_ids_compressed[row_ids_offset_start..row_ids_offset_end];
 
         row_ids_uncompressed_in_block.clear();
 
         if row_ids_count as usize == COMPRESSION_BLOCK_SIZE {
-            let consumed_bytes: usize = decoder.uncompress_block_sorted(row_ids_compressed_in_block, row_id_start.checked_sub(1).unwrap_or(0), num_bits, true);
+            let consumed_bytes: usize = decoder.uncompress_block_sorted(
+                row_ids_compressed_in_block,
+                row_id_start.checked_sub(1).unwrap_or(0),
+                num_bits,
+                true,
+            );
 
             if consumed_bytes != row_ids_compressed_size as usize {
                 let error_msg =
@@ -90,7 +110,12 @@ where
             row_ids_uncompressed_in_block.reserve(COMPRESSION_BLOCK_SIZE);
             row_ids_uncompressed_in_block.extend_from_slice(res);
         } else {
-            let consumed_bytes: usize = decoder.uncompress_vint_sorted(row_ids_compressed_in_block, row_id_start.checked_sub(1).unwrap_or(0), row_ids_count as usize, RowId::MAX);
+            let consumed_bytes: usize = decoder.uncompress_vint_sorted(
+                row_ids_compressed_in_block,
+                row_id_start.checked_sub(1).unwrap_or(0),
+                row_ids_count as usize,
+                RowId::MAX,
+            );
 
             if consumed_bytes != row_ids_compressed_size as usize {
                 let error_msg =
@@ -126,10 +151,13 @@ where
                     return Err(PostingListError::UncompressError(error_msg));
                 }
                 // uncompress simple block
-                let simple_block_ref: &SimpleCompressedPostingBlock<TW> = &self.simple_blocks[block_idx];
+                let simple_block_ref: &SimpleCompressedPostingBlock<TW> =
+                    &self.simple_blocks[block_idx];
 
                 let block_offset_start = simple_block_ref.block_offset as usize;
-                let block_offset_end = (simple_block_ref.block_offset + simple_block_ref.row_ids_compressed_size as u64) as usize;
+                let block_offset_end = (simple_block_ref.block_offset
+                    + simple_block_ref.row_ids_compressed_size as u64)
+                    as usize;
 
                 self.inner_uncompress_block(
                     decoder,
@@ -154,10 +182,13 @@ where
                     return Err(PostingListError::UncompressError(error_msg));
                 }
                 // uncompress extended block
-                let extended_block_ref: &ExtendedCompressedPostingBlock<TW> = &self.extended_blocks[block_idx];
+                let extended_block_ref: &ExtendedCompressedPostingBlock<TW> =
+                    &self.extended_blocks[block_idx];
 
                 let block_offset_start = extended_block_ref.block_offset as usize;
-                let block_offset_end = (extended_block_ref.block_offset + extended_block_ref.row_ids_compressed_size as u64) as usize;
+                let block_offset_end = (extended_block_ref.block_offset
+                    + extended_block_ref.row_ids_compressed_size as u64)
+                    as usize;
 
                 self.inner_uncompress_block(
                     decoder,
@@ -183,8 +214,12 @@ where
 
     pub fn blocks_storage_size(&self) -> usize {
         self.storage_size(|e| match e.compressed_block_type {
-            CompressedBlockType::Simple => e.simple_blocks.len() * size_of::<SimpleCompressedPostingBlock<TW>>(),
-            CompressedBlockType::Extended => e.extended_blocks.len() * size_of::<ExtendedCompressedPostingBlock<TW>>(),
+            CompressedBlockType::Simple => {
+                e.simple_blocks.len() * size_of::<SimpleCompressedPostingBlock<TW>>()
+            }
+            CompressedBlockType::Extended => {
+                e.extended_blocks.len() * size_of::<ExtendedCompressedPostingBlock<TW>>()
+            }
         })
     }
 
@@ -216,9 +251,18 @@ mod tests {
         let cloned = original.clone();
 
         // Ensure that both the original and cloned views point to the same memory locations for their data.
-        assert!(std::ptr::addr_eq(original.row_ids_compressed as *const _, cloned.row_ids_compressed as *const _));
-        assert!(std::ptr::addr_eq(original.simple_blocks as *const _, cloned.simple_blocks as *const _));
-        assert!(std::ptr::addr_eq(original.extended_blocks as *const _, cloned.extended_blocks as *const _));
+        assert!(std::ptr::addr_eq(
+            original.row_ids_compressed as *const _,
+            cloned.row_ids_compressed as *const _
+        ));
+        assert!(std::ptr::addr_eq(
+            original.simple_blocks as *const _,
+            cloned.simple_blocks as *const _
+        ));
+        assert!(std::ptr::addr_eq(
+            original.extended_blocks as *const _,
+            cloned.extended_blocks as *const _
+        ));
     }
 
     // TODO 测试 uncompress 逻辑是否正确

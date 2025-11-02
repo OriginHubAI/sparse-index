@@ -1,5 +1,4 @@
 use std::io::Write;
-use std::marker::{Send, Sync};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,7 +24,10 @@ struct RetryPolicy {
 
 impl RetryPolicy {
     fn no_retry() -> RetryPolicy {
-        RetryPolicy { num_retries: 0, wait_in_ms: 0 }
+        RetryPolicy {
+            num_retries: 0,
+            wait_in_ms: 0,
+        }
     }
 
     fn wait_and_retry(&mut self) -> bool {
@@ -43,6 +45,7 @@ impl RetryPolicy {
 /// The `DirectoryLock` is an object that represents a file lock.
 ///
 /// It is associated with a lock file, that gets deleted on `Drop.`
+#[allow(dead_code)]
 pub struct DirectoryLock(Box<dyn Send + Sync + 'static>);
 
 struct DirectoryLockGuard {
@@ -74,18 +77,27 @@ impl From<io::Error> for TryAcquireLockError {
     }
 }
 
-fn try_acquire_lock(filepath: &Path, directory: &dyn Directory) -> Result<DirectoryLock, TryAcquireLockError> {
+fn try_acquire_lock(
+    filepath: &Path,
+    directory: &dyn Directory,
+) -> Result<DirectoryLock, TryAcquireLockError> {
     let mut write = directory.open_write(filepath).map_err(|e| match e {
         OpenWriteError::FileAlreadyExists(_) => TryAcquireLockError::FileExists,
         OpenWriteError::IoError { io_error, .. } => TryAcquireLockError::IoError(io_error),
     })?;
     write.flush().map_err(TryAcquireLockError::from)?;
-    Ok(DirectoryLock::from(Box::new(DirectoryLockGuard { directory: directory.box_clone(), path: filepath.to_owned() })))
+    Ok(DirectoryLock::from(Box::new(DirectoryLockGuard {
+        directory: directory.box_clone(),
+        path: filepath.to_owned(),
+    })))
 }
 
 fn retry_policy(is_blocking: bool) -> RetryPolicy {
     if is_blocking {
-        RetryPolicy { num_retries: 100, wait_in_ms: 100 }
+        RetryPolicy {
+            num_retries: 100,
+            wait_in_ms: 100,
+        }
     } else {
         RetryPolicy::no_retry()
     }

@@ -2,7 +2,11 @@ use crate::{core::ElementRead, RowId};
 
 use super::search_posting_iterator::SearchPostingIterator;
 
-pub fn prune_longest_posting(longest_posting: &mut SearchPostingIterator, min_score: f32, right_postings: &mut [SearchPostingIterator]) -> bool {
+pub fn prune_longest_posting(
+    longest_posting: &mut SearchPostingIterator,
+    min_score: f32,
+    right_postings: &mut [SearchPostingIterator],
+) -> bool {
     // 获得最左侧 longest posting iter 的首个未遍历的元素
     if let Some(element) = longest_posting.generic_posting.peek() {
         // 在 right iterators 中找到最小的 row_id
@@ -24,7 +28,8 @@ pub fn prune_longest_posting(longest_posting: &mut SearchPostingIterator, min_sc
 
                         // 获得 longest posting 能够贡献的最大分数
                         let max_weight_in_longest = element.weight().max(element.max_next_weight());
-                        let max_score_contribution = max_weight_in_longest * longest_posting.dim_weight;
+                        let max_score_contribution =
+                            max_weight_in_longest * longest_posting.dim_weight;
 
                         // 根据贡献的最大分数判断是否能够剪枝
                         if max_score_contribution <= min_score {
@@ -52,5 +57,8 @@ pub fn prune_longest_posting(longest_posting: &mut SearchPostingIterator, min_sc
 }
 
 pub fn get_min_row_id(postings: &mut [SearchPostingIterator]) -> Option<RowId> {
-    postings.iter_mut().filter_map(|iter| iter.generic_posting.peek().map(|e| e.row_id())).min()
+    postings
+        .iter_mut()
+        .filter_map(|iter| iter.generic_posting.peek().map(|e| e.row_id()))
+        .min()
 }

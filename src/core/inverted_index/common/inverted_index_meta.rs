@@ -40,19 +40,32 @@ pub struct Version {
 
 impl Default for Version {
     fn default() -> Self {
-        Self { index_storage_type: IndexStorageType::Memory, revision: Revision::V1 }
+        Self {
+            index_storage_type: IndexStorageType::Memory,
+            revision: Revision::V1,
+        }
     }
 }
 
 impl Version {
+    #[allow(dead_code)]
     pub fn memory(revision: Revision) -> Self {
-        Self { index_storage_type: IndexStorageType::Memory, revision }
+        Self {
+            index_storage_type: IndexStorageType::Memory,
+            revision,
+        }
     }
     pub fn mmap(revision: Revision) -> Self {
-        Self { index_storage_type: IndexStorageType::Mmap, revision }
+        Self {
+            index_storage_type: IndexStorageType::Mmap,
+            revision,
+        }
     }
     pub fn compressed_mmap(revision: Revision) -> Self {
-        Self { index_storage_type: IndexStorageType::CompressedMmap, revision }
+        Self {
+            index_storage_type: IndexStorageType::CompressedMmap,
+            revision,
+        }
     }
 }
 
@@ -100,44 +113,62 @@ impl InvertedIndexMeta {
         element_type: ElementType,
         version: Version,
     ) -> Self {
-        Self { posting_count, vector_count, min_row_id, max_row_id, min_dim_id, max_dim_id, quantized, element_type, version }
+        Self {
+            posting_count,
+            vector_count,
+            min_row_id,
+            max_row_id,
+            min_dim_id,
+            max_dim_id,
+            quantized,
+            element_type,
+            version,
+        }
     }
 
     /// get inverted index total postings count.
+    #[allow(dead_code)]
     pub fn posting_count(&self) -> usize {
         return self.posting_count;
     }
 
     /// how many rows(vectors) stored in inverted index.
+    #[allow(dead_code)]
     pub fn vector_count(&self) -> usize {
         return self.vector_count;
     }
 
     /// min row_id stored in inverted index.
+    #[allow(dead_code)]
     pub fn min_row_id(&self) -> RowId {
         return self.min_row_id;
     }
 
     /// max row_id stored in inverted index.
+    #[allow(dead_code)]
     pub fn max_row_id(&self) -> RowId {
         return self.max_row_id;
     }
 
     /// min dim_id stored in inverted index, it's should always be ZERO.
+    #[allow(dead_code)]
     pub fn min_dim_id(&self) -> RowId {
         return self.min_dim_id;
     }
 
     /// max dim_id stored in inverted index.
+    #[allow(dead_code)]
     pub fn max_dim_id(&self) -> RowId {
         return self.max_dim_id;
     }
 
     /// get current inverted index version.
+    #[allow(dead_code)]
     pub fn version(&self) -> Version {
         return self.version.clone();
     }
 
+    #[allow(dead_code)]
     pub fn element_type(&self) -> ElementType {
         return self.element_type.clone();
     }

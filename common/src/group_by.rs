@@ -66,9 +66,14 @@ where
     K: Clone,
 {
     fn new(inner: I, group_by_fn: F) -> Self {
-        let inner = GroupByShared { iter: inner.peekable(), group_by_fn };
+        let inner = GroupByShared {
+            iter: inner.peekable(),
+            group_by_fn,
+        };
 
-        Self { inner: Rc::new(RefCell::new(inner)) }
+        Self {
+            inner: Rc::new(RefCell::new(inner)),
+        }
     }
 }
 
@@ -88,7 +93,10 @@ where
 
         let inner = self.inner.clone();
 
-        let group_iter = GroupIterator { inner, group_key: key.clone() };
+        let group_iter = GroupIterator {
+            inner,
+            group_key: key.clone(),
+        };
         Some((key, group_iter))
     }
 }
@@ -127,7 +135,9 @@ mod tests {
     use super::*;
 
     fn group_by_collect<I: Iterator<Item = u32>>(iter: I) -> Vec<(I::Item, Vec<I::Item>)> {
-        iter.group_by(|val| val / 10).map(|(el, iter)| (el, iter.collect::<Vec<_>>())).collect::<Vec<_>>()
+        iter.group_by(|val| val / 10)
+            .map(|(el, iter)| (el, iter.collect::<Vec<_>>()))
+            .collect::<Vec<_>>()
     }
 
     #[test]
@@ -148,6 +158,9 @@ mod tests {
     fn group_by_three_groups() {
         let vals = vec![1u32, 4, 15, 1];
         let grouped_vals = group_by_collect(vals.into_iter());
-        assert_eq!(grouped_vals, vec![(0, vec![1, 4]), (1, vec![15]), (0, vec![1])]);
+        assert_eq!(
+            grouped_vals,
+            vec![(0, vec![1, 4]), (1, vec![15]), (0, vec![1])]
+        );
     }
 }

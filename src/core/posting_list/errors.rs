@@ -1,7 +1,5 @@
 use thiserror::Error;
 
-use crate::directory::error;
-
 #[derive(Debug, Error)]
 pub enum PostingListError {
     #[error("A merge error happened: '{0}'")]

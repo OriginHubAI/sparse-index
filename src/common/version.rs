@@ -29,10 +29,14 @@ pub static VERSION: Lazy<Version> = Lazy::new(|| Version {
 
 impl ToString for Version {
     fn to_string(&self) -> String {
-        format!("tantivy v{}.{}.{}, index_format v{}", self.major, self.minor, self.patch, self.index_format_version)
+        format!(
+            "tantivy v{}.{}.{}, index_format v{}",
+            self.major, self.minor, self.patch, self.index_format_version
+        )
     }
 }
 
+#[allow(dead_code)]
 static VERSION_STRING: Lazy<String> = Lazy::new(|| VERSION.to_string());
 
 /// Expose the current version of tantivy as found in Cargo.toml during compilation.
@@ -43,6 +47,7 @@ pub fn version() -> &'static Version {
 
 /// Exposes the complete version of tantivy as found in Cargo.toml during compilation as a string.
 /// eg. "tantivy v0.11.0, index_format v1, store_compression: lz4".
+#[allow(dead_code)]
 pub fn version_string() -> &'static str {
     VERSION_STRING.as_str()
 }

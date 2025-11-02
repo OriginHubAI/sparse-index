@@ -65,19 +65,28 @@ impl<'a, W: QuantizedWeight> ElementSlice<'a, W> for &'a [SimpleElement<W>] {
 
 impl<W: QuantizedWeight> SimpleElement<W> {
     pub fn new(row_id: RowId, weight: DimWeight) -> Self {
-        Self { row_id, weight: W::from_f32(weight) }
+        Self {
+            row_id,
+            weight: W::from_f32(weight),
+        }
     }
 }
 
 impl<W: QuantizedWeight> Default for SimpleElement<W> {
     fn default() -> Self {
-        Self { row_id: 0, weight: W::MINIMUM() }
+        Self {
+            row_id: 0,
+            weight: W::MINIMUM(),
+        }
     }
 }
 
 impl<W: QuantizedWeight> From<super::ExtendedElement<W>> for SimpleElement<W> {
     fn from(value: super::ExtendedElement<W>) -> Self {
-        Self { row_id: value.row_id, weight: value.weight }
+        Self {
+            row_id: value.row_id,
+            weight: value.weight,
+        }
     }
 }
 
@@ -148,7 +157,11 @@ mod tests {
     #[test]
     fn test_from_extended_element() {
         // Create an ExtendedElement with some initial values.
-        let extended = ExtendedElement { row_id: 1, weight: f32::MIN, max_next_weight: f32::MIN };
+        let extended = ExtendedElement {
+            row_id: 1,
+            weight: f32::MIN,
+            max_next_weight: f32::MIN,
+        };
 
         // Convert ExtendedElement into SimpleElement.
         let simple_element: SimpleElement<f32> = extended.into();

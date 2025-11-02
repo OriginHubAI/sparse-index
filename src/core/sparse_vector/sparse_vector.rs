@@ -32,6 +32,7 @@ impl SparseVector {
     /// Sort this vector by indices.
     ///
     /// Sorting is required for scoring and overlap checks.
+    #[allow(dead_code)]
     pub fn sort_by_indices(&mut self) {
         double_sort(&mut self.indices, &mut self.values);
     }
@@ -42,6 +43,7 @@ impl SparseVector {
     }
 
     /// Check if this vector is empty.
+    #[allow(dead_code)]
     pub fn is_empty(&self) -> bool {
         self.indices.is_empty() && self.values.is_empty()
     }
@@ -59,7 +61,12 @@ impl SparseVector {
 
     /// Construct a new vector that is the result of performing all indices-wise operations.
     /// Automatically sort input vectors if necessary.
-    pub fn combine_aggregate(&self, other: &SparseVector, op: impl Fn(DimWeight, DimWeight) -> DimWeight) -> Self {
+    #[allow(dead_code)]
+    pub fn combine_aggregate(
+        &self,
+        other: &SparseVector,
+        op: impl Fn(DimWeight, DimWeight) -> DimWeight,
+    ) -> Self {
         // Copy and sort `self` vector if not already sorted
         let this: Cow<SparseVector> = if !self.is_sorted() {
             let mut this = self.clone();
@@ -131,8 +138,12 @@ pub struct SparseRowContent {
 }
 
 impl SparseRowContent {
+    #[allow(dead_code)]
     fn new(row_id: RowId, sparse_vector: SparseVector) -> Self {
-        Self { row_id, sparse_vector }
+        Self {
+            row_id,
+            sparse_vector,
+        }
     }
 }
 

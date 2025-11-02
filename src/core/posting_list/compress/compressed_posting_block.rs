@@ -96,8 +96,14 @@ impl<TW: QuantizedWeight> CompressedPostingBlock<TW> for SimpleCompressedPosting
         } else {
             assert_eq!(TW::weight_type(), WeightType::WeightU8)
         }
-        let left = Self { weights: [TW::MINIMUM(); COMPRESSION_BLOCK_SIZE], ..self.clone() };
-        let right = Self { weights: [TW::MINIMUM(); COMPRESSION_BLOCK_SIZE], ..other.clone() };
+        let left = Self {
+            weights: [TW::MINIMUM(); COMPRESSION_BLOCK_SIZE],
+            ..self.clone()
+        };
+        let right = Self {
+            weights: [TW::MINIMUM(); COMPRESSION_BLOCK_SIZE],
+            ..other.clone()
+        };
 
         if left != right {
             return false;
@@ -127,8 +133,14 @@ impl<TW: QuantizedWeight> CompressedPostingBlock<TW> for ExtendedCompressedPosti
         } else {
             assert_eq!(TW::weight_type(), WeightType::WeightU8)
         }
-        let left = Self { weights: [TW::MINIMUM(); COMPRESSION_BLOCK_SIZE], ..self.clone() };
-        let right = Self { weights: [TW::MINIMUM(); COMPRESSION_BLOCK_SIZE], ..other.clone() };
+        let left = Self {
+            weights: [TW::MINIMUM(); COMPRESSION_BLOCK_SIZE],
+            ..self.clone()
+        };
+        let right = Self {
+            weights: [TW::MINIMUM(); COMPRESSION_BLOCK_SIZE],
+            ..other.clone()
+        };
 
         if left != right {
             return false;
@@ -142,8 +154,10 @@ impl<TW: QuantizedWeight> CompressedPostingBlock<TW> for ExtendedCompressedPosti
             let mw1 = TW::to_u8(self.max_next_weights[idx]);
             let mw2 = TW::to_u8(other.max_next_weights[idx]);
 
-            if TW::unquantize_with_param(w1, param.clone()) == TW::unquantize_with_param(w2, param.clone())
-                && TW::unquantize_with_param(mw1, param.clone()) == TW::unquantize_with_param(mw2, param.clone())
+            if TW::unquantize_with_param(w1, param.clone())
+                == TW::unquantize_with_param(w2, param.clone())
+                && TW::unquantize_with_param(mw1, param.clone())
+                    == TW::unquantize_with_param(mw2, param.clone())
             {
                 continue;
             } else {

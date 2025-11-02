@@ -14,7 +14,10 @@ mod test {
     use rand::Rng;
 
     use crate::{
-        core::{ElementRead, ElementType, ExtendedElement, GenericElement, QuantizedParam, QuantizedWeight, SimpleElement, WeightType},
+        core::{
+            ElementRead, ElementType, ExtendedElement, GenericElement, QuantizedParam,
+            QuantizedWeight, SimpleElement, WeightType,
+        },
         RowId,
     };
 
@@ -57,8 +60,14 @@ mod test {
         count: usize,
         row_id_start: RowId,
         enable_elements_sequential: bool,
-    ) -> (PostingList<TW>, Option<QuantizedParam>, Vec<(u32, f32)>, (Vec<(u32, TW)>, Vec<(u32, TW, TW)>)) {
-        let elements: Vec<(u32, f32)> = generate_raw_elements(count, row_id_start, enable_elements_sequential);
+    ) -> (
+        PostingList<TW>,
+        Option<QuantizedParam>,
+        Vec<(u32, f32)>,
+        (Vec<(u32, TW)>, Vec<(u32, TW, TW)>),
+    ) {
+        let elements: Vec<(u32, f32)> =
+            generate_raw_elements(count, row_id_start, enable_elements_sequential);
         let mut builder = PostingListBuilder::<OW, TW>::new(element_type, false).expect("");
 
         for (row_id, weight) in elements.clone() {
@@ -70,11 +79,30 @@ mod test {
         let (posting, quantized_param) = result.unwrap();
 
         let (elements_simple, elements_extended) = match element_type {
-            ElementType::SIMPLE => (posting.elements.iter().map(|e| (e.row_id(), e.weight())).collect::<Vec<_>>(), vec![]),
-            ElementType::EXTENDED => (vec![], posting.elements.iter().map(|e| (e.row_id(), e.weight(), e.max_next_weight())).collect::<Vec<_>>()),
+            ElementType::SIMPLE => (
+                posting
+                    .elements
+                    .iter()
+                    .map(|e| (e.row_id(), e.weight()))
+                    .collect::<Vec<_>>(),
+                vec![],
+            ),
+            ElementType::EXTENDED => (
+                vec![],
+                posting
+                    .elements
+                    .iter()
+                    .map(|e| (e.row_id(), e.weight(), e.max_next_weight()))
+                    .collect::<Vec<_>>(),
+            ),
         };
 
-        (posting, quantized_param, elements, (elements_simple, elements_extended))
+        (
+            posting,
+            quantized_param,
+            elements,
+            (elements_simple, elements_extended),
+        )
     }
 
     pub(super) fn build_simple_posting_from_elements<OW: QuantizedWeight, TW: QuantizedWeight>(
@@ -90,8 +118,11 @@ mod test {
     }
 
     // Only for testing.
-    pub(super) fn expect_posting_with_simple_elements<OW: QuantizedWeight, TW: QuantizedWeight>(elements: Vec<(RowId, f32)>) -> (PostingList<TW>, Option<QuantizedParam>) {
-        let need_quantized = OW::weight_type() != TW::weight_type() && TW::weight_type() == WeightType::WeightU8;
+    pub(super) fn expect_posting_with_simple_elements<OW: QuantizedWeight, TW: QuantizedWeight>(
+        elements: Vec<(RowId, f32)>,
+    ) -> (PostingList<TW>, Option<QuantizedParam>) {
+        let need_quantized =
+            OW::weight_type() != TW::weight_type() && TW::weight_type() == WeightType::WeightU8;
 
         let mut elements = elements;
         elements.sort_by(|l, r| l.0.cmp(&r.0));
@@ -115,22 +146,36 @@ mod test {
 
         let mut posting_elements: Vec<GenericElement<TW>> = Vec::new();
         for (row_id, weight) in elements {
-            let generic_element: GenericElement<OW> = SimpleElement { row_id, weight: OW::from_f32(weight) }.into();
+            let generic_element: GenericElement<OW> = SimpleElement {
+                row_id,
+                weight: OW::from_f32(weight),
+            }
+            .into();
             if need_quantized {
-                posting_elements.push(generic_element.quantize_with_param(quantized_param.unwrap()));
+                posting_elements
+                    .push(generic_element.quantize_with_param(quantized_param.unwrap()));
             } else {
                 posting_elements.push(generic_element.type_convert::<TW>());
             }
         }
 
-        let posting = PostingList::<TW> { elements: posting_elements, element_type: ElementType::SIMPLE };
+        let posting = PostingList::<TW> {
+            elements: posting_elements,
+            element_type: ElementType::SIMPLE,
+        };
 
         (posting, quantized_param)
     }
 
     // Only for testing.
-    pub(super) fn expect_posting_with_extended_elements<OW: QuantizedWeight, TW: QuantizedWeight>(elements: Vec<(RowId, f32, f32)>) -> (PostingList<TW>, Option<QuantizedParam>) {
-        let need_quantized = OW::weight_type() != TW::weight_type() && TW::weight_type() == WeightType::WeightU8;
+    pub(super) fn expect_posting_with_extended_elements<
+        OW: QuantizedWeight,
+        TW: QuantizedWeight,
+    >(
+        elements: Vec<(RowId, f32, f32)>,
+    ) -> (PostingList<TW>, Option<QuantizedParam>) {
+        let need_quantized =
+            OW::weight_type() != TW::weight_type() && TW::weight_type() == WeightType::WeightU8;
         // Keep the same logic with SparseIndex, ExtendedElement can't be quantized.
         assert_eq!(need_quantized, false);
 
@@ -140,23 +185,40 @@ mod test {
         // Assume that the `elements` is sorted by `row_id`.
         let mut posting_elements: Vec<GenericElement<TW>> = Vec::new();
         for (row_id, weight, max_next_weight) in elements {
-            let generic_element: GenericElement<OW> = ExtendedElement { row_id, weight: OW::from_f32(weight), max_next_weight: OW::from_f32(max_next_weight) }.into();
+            let generic_element: GenericElement<OW> = ExtendedElement {
+                row_id,
+                weight: OW::from_f32(weight),
+                max_next_weight: OW::from_f32(max_next_weight),
+            }
+            .into();
             posting_elements.push(generic_element.type_convert::<TW>());
         }
-        let posting = PostingList::<TW> { elements: posting_elements, element_type: ElementType::EXTENDED };
+        let posting = PostingList::<TW> {
+            elements: posting_elements,
+            element_type: ElementType::EXTENDED,
+        };
 
         (posting, None)
     }
 
     /// When `sequential` is true, the row_id will be generated sortly but not sequence.
-    pub(super) fn generate_raw_elements(count: usize, row_id_start: RowId, sequential: bool) -> Vec<(u32, f32)> {
+    pub(super) fn generate_raw_elements(
+        count: usize,
+        row_id_start: RowId,
+        sequential: bool,
+    ) -> Vec<(u32, f32)> {
         let mut elements: Vec<(u32, f32)> = Vec::new();
         // Boundary
         if count == 0 {
             return elements;
         }
         // Init first element
-        elements.push((row_id_start, format!("{:.3}", generate_random_float()).parse::<f32>().unwrap()));
+        elements.push((
+            row_id_start,
+            format!("{:.3}", generate_random_float())
+                .parse::<f32>()
+                .unwrap(),
+        ));
 
         for _ in (row_id_start + 1)..(row_id_start + count as RowId) {
             let row_id = elements.last().unwrap().0
@@ -164,7 +226,12 @@ mod test {
                     true => 1,
                     false => generate_random_int(1, 128),
                 };
-            elements.push((row_id as u32, format!("{:.3}", generate_random_float()).parse::<f32>().unwrap()));
+            elements.push((
+                row_id as u32,
+                format!("{:.3}", generate_random_float())
+                    .parse::<f32>()
+                    .unwrap(),
+            ));
         }
         elements
     }

@@ -12,7 +12,9 @@ pub struct PostingListHeader {
     pub element_type: ElementType,
 
     // TODO: refine these vars.
+    #[allow(dead_code)]
     pub row_ids_count: u32,
+    #[allow(dead_code)]
     pub max_row_id: u32,
 }
 

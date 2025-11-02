@@ -11,7 +11,9 @@ use crate::BinarySerializable;
 
 /// Precision with which datetimes are truncated when stored in fast fields. This setting is only
 /// relevant for fast fields. In the docstore, datetimes are always saved with nanosecond precision.
-#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
+#[derive(
+    Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum DateTimePrecision {
     /// Second precision.
@@ -46,29 +48,41 @@ pub struct DateTime {
 
 impl DateTime {
     /// Minimum possible `DateTime` value.
-    pub const MIN: DateTime = DateTime { timestamp_nanos: i64::MIN };
+    pub const MIN: DateTime = DateTime {
+        timestamp_nanos: i64::MIN,
+    };
 
     /// Maximum possible `DateTime` value.
-    pub const MAX: DateTime = DateTime { timestamp_nanos: i64::MAX };
+    pub const MAX: DateTime = DateTime {
+        timestamp_nanos: i64::MAX,
+    };
 
     /// Create new from UNIX timestamp in seconds
     pub const fn from_timestamp_secs(seconds: i64) -> Self {
-        Self { timestamp_nanos: seconds * 1_000_000_000 }
+        Self {
+            timestamp_nanos: seconds * 1_000_000_000,
+        }
     }
 
     /// Create new from UNIX timestamp in milliseconds
     pub const fn from_timestamp_millis(milliseconds: i64) -> Self {
-        Self { timestamp_nanos: milliseconds * 1_000_000 }
+        Self {
+            timestamp_nanos: milliseconds * 1_000_000,
+        }
     }
 
     /// Create new from UNIX timestamp in microseconds.
     pub const fn from_timestamp_micros(microseconds: i64) -> Self {
-        Self { timestamp_nanos: microseconds * 1_000 }
+        Self {
+            timestamp_nanos: microseconds * 1_000,
+        }
     }
 
     /// Create new from UNIX timestamp in nanoseconds.
     pub const fn from_timestamp_nanos(nanoseconds: i64) -> Self {
-        Self { timestamp_nanos: nanoseconds }
+        Self {
+            timestamp_nanos: nanoseconds,
+        }
     }
 
     /// Create new from `OffsetDateTime`
@@ -111,7 +125,8 @@ impl DateTime {
 
     /// Convert to UTC `OffsetDateTime`
     pub fn into_utc(self) -> OffsetDateTime {
-        let utc_datetime = OffsetDateTime::from_unix_timestamp_nanos(self.timestamp_nanos as i128).expect("valid UNIX timestamp");
+        let utc_datetime = OffsetDateTime::from_unix_timestamp_nanos(self.timestamp_nanos as i128)
+            .expect("valid UNIX timestamp");
         debug_assert_eq!(UtcOffset::UTC, utc_datetime.offset());
         utc_datetime
     }
@@ -140,7 +155,9 @@ impl DateTime {
             DateTimePrecision::Microseconds => (self.timestamp_nanos / 1_000) * 1_000,
             DateTimePrecision::Nanoseconds => self.timestamp_nanos,
         };
-        Self { timestamp_nanos: truncated_timestamp_micros }
+        Self {
+            timestamp_nanos: truncated_timestamp_micros,
+        }
     }
 }
 

@@ -1,6 +1,9 @@
 use std::marker::PhantomData;
 
-use crate::core::{ElementRead, ElementSlice, GenericElement, GenericElementSlice, PostingListIter, QuantizedParam, QuantizedWeight};
+use crate::core::{
+    ElementRead, ElementSlice, GenericElement, GenericElementSlice, PostingListIter,
+    QuantizedParam, QuantizedWeight,
+};
 use crate::RowId;
 
 #[derive(Debug, Clone)]
@@ -12,8 +15,16 @@ pub struct PostingListIterator<'a, OW: QuantizedWeight, TW: QuantizedWeight> {
 }
 
 impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIterator<'a, OW, TW> {
-    pub fn new(generic_elements_slice: GenericElementSlice<'a, TW>, quantized_param: Option<QuantizedParam>) -> PostingListIterator<'a, OW, TW> {
-        PostingListIterator { generic_elements_slice, quantized_param, cursor: 0, _ow: PhantomData }
+    pub fn new(
+        generic_elements_slice: GenericElementSlice<'a, TW>,
+        quantized_param: Option<QuantizedParam>,
+    ) -> PostingListIterator<'a, OW, TW> {
+        PostingListIterator {
+            generic_elements_slice,
+            quantized_param,
+            cursor: 0,
+            _ow: PhantomData,
+        }
     }
 
     fn type_convert(&self, raw_element: &GenericElement<TW>) -> GenericElement<OW> {
@@ -21,13 +32,19 @@ impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIterator<'a, OW, T
     }
 }
 
-impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIter<OW, TW> for PostingListIterator<'a, OW, TW> {
+impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIter<OW, TW>
+    for PostingListIterator<'a, OW, TW>
+{
     fn peek(&mut self) -> Option<GenericElement<OW>> {
-        self.generic_elements_slice.get_opt(self.cursor).map(|element| self.type_convert(&element.to_owned()))
+        self.generic_elements_slice
+            .get_opt(self.cursor)
+            .map(|element| self.type_convert(&element.to_owned()))
     }
 
     fn last_id(&self) -> Option<RowId> {
-        self.generic_elements_slice.last_opt().map(|e| e.row_id() as RowId)
+        self.generic_elements_slice
+            .last_opt()
+            .map(|e| e.row_id() as RowId)
     }
 
     fn skip_to(&mut self, row_id: RowId) -> Option<GenericElement<OW>> {
@@ -36,12 +53,19 @@ impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIter<OW, TW> for P
         }
 
         // find the first position: row_id ≥ target_row_id
-        let next_element = self.generic_elements_slice.slice_from(self.cursor..).binary_search_by_row_id(row_id);
+        let next_element = self
+            .generic_elements_slice
+            .slice_from(self.cursor..)
+            .binary_search_by_row_id(row_id);
 
         match next_element {
             Ok(found_offset) => {
                 self.cursor += found_offset;
-                let raw_element = self.generic_elements_slice.get_opt(self.cursor).unwrap().to_owned();
+                let raw_element = self
+                    .generic_elements_slice
+                    .get_opt(self.cursor)
+                    .unwrap()
+                    .to_owned();
                 return Some(self.type_convert(&raw_element));
             }
             Err(insert_index) => {
@@ -66,7 +90,11 @@ impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIter<OW, TW> for P
     fn for_each_till_row_id(&mut self, row_id: RowId, mut f: impl FnMut(&GenericElement<OW>)) {
         let mut cursor = self.cursor;
 
-        for element in self.generic_elements_slice.slice_from(cursor..).generic_iter() {
+        for element in self
+            .generic_elements_slice
+            .slice_from(cursor..)
+            .generic_iter()
+        {
             if element.row_id() > row_id {
                 break;
             }
@@ -85,13 +113,24 @@ mod tests {
     use crate::core::{GenericElement, GenericElementSlice, QuantizedWeight, SimpleElement};
     use crate::RowId;
 
-    fn create_simple_elements<W: QuantizedWeight>(elements: Vec<(RowId, W)>) -> Vec<SimpleElement<W>> {
-        elements.into_iter().map(|(row_id, weight)| SimpleElement { row_id, weight }).collect::<Vec<_>>()
+    fn create_simple_elements<W: QuantizedWeight>(
+        elements: Vec<(RowId, W)>,
+    ) -> Vec<SimpleElement<W>> {
+        elements
+            .into_iter()
+            .map(|(row_id, weight)| SimpleElement { row_id, weight })
+            .collect::<Vec<_>>()
     }
 
     #[test]
     fn test_peek() {
-        let simple_elements = create_simple_elements::<f32>(vec![(6, 70.0), (14, 45.0), (17, 10.0), (18, 30.0), (21, 20.0)]);
+        let simple_elements = create_simple_elements::<f32>(vec![
+            (6, 70.0),
+            (14, 45.0),
+            (17, 10.0),
+            (18, 30.0),
+            (21, 20.0),
+        ]);
         // test without quantized.
         {
             let generic_elements_slice = GenericElementSlice::from_simple_slice(&simple_elements);
@@ -104,10 +143,24 @@ mod tests {
         // test with quantized.
         {
             let param = f32::gen_quantized_param(10.0, 70.0);
-            let generic_elements: Vec<GenericElement<f32>> = simple_elements.clone().into_iter().map(|e| e.into()).collect::<Vec<GenericElement<f32>>>();
-            let quantized_simple_elements: Vec<SimpleElement<u8>> = generic_elements.iter().map(|e| e.quantize_with_param::<u8>(param).as_simple().unwrap().clone()).collect();
-            let generic_elements_slice = GenericElementSlice::from_simple_slice(&quantized_simple_elements);
-            let mut iterator = PostingListIterator::<f32, u8>::new(generic_elements_slice, Some(param));
+            let generic_elements: Vec<GenericElement<f32>> = simple_elements
+                .clone()
+                .into_iter()
+                .map(|e| e.into())
+                .collect::<Vec<GenericElement<f32>>>();
+            let quantized_simple_elements: Vec<SimpleElement<u8>> = generic_elements
+                .iter()
+                .map(|e| {
+                    e.quantize_with_param::<u8>(param)
+                        .as_simple()
+                        .unwrap()
+                        .clone()
+                })
+                .collect();
+            let generic_elements_slice =
+                GenericElementSlice::from_simple_slice(&quantized_simple_elements);
+            let mut iterator =
+                PostingListIterator::<f32, u8>::new(generic_elements_slice, Some(param));
 
             let peeked = iterator.peek().unwrap();
             assert_eq!(peeked.row_id(), 6);
@@ -117,7 +170,13 @@ mod tests {
 
     #[test]
     fn test_skip_to() {
-        let simple_elements = create_simple_elements::<f32>(vec![(6, 70.0), (14, 45.0), (17, 10.0), (18, 30.0), (21, 20.0)]);
+        let simple_elements = create_simple_elements::<f32>(vec![
+            (6, 70.0),
+            (14, 45.0),
+            (17, 10.0),
+            (18, 30.0),
+            (21, 20.0),
+        ]);
 
         let generic_elements_slice = GenericElementSlice::from_simple_slice(&simple_elements);
         let mut iterator = PostingListIterator::<f32, f32>::new(generic_elements_slice, None);
@@ -145,7 +204,13 @@ mod tests {
 
     #[test]
     fn test_last_id() {
-        let simple_elements = create_simple_elements::<f32>(vec![(6, 70.0), (14, 45.0), (17, 10.0), (18, 30.0), (21, 20.0)]);
+        let simple_elements = create_simple_elements::<f32>(vec![
+            (6, 70.0),
+            (14, 45.0),
+            (17, 10.0),
+            (18, 30.0),
+            (21, 20.0),
+        ]);
 
         let generic_elements_slice = GenericElementSlice::from_simple_slice(&simple_elements);
         let iterator = PostingListIterator::<f32, f32>::new(generic_elements_slice, None);
@@ -156,7 +221,13 @@ mod tests {
 
     #[test]
     fn test_remains() {
-        let simple_elements = create_simple_elements::<f32>(vec![(6, 70.0), (14, 45.0), (17, 10.0), (18, 30.0), (21, 20.0)]);
+        let simple_elements = create_simple_elements::<f32>(vec![
+            (6, 70.0),
+            (14, 45.0),
+            (17, 10.0),
+            (18, 30.0),
+            (21, 20.0),
+        ]);
 
         let generic_elements_slice = GenericElementSlice::from_simple_slice(&simple_elements);
         let mut iterator = PostingListIterator::<f32, f32>::new(generic_elements_slice, None);
@@ -170,7 +241,13 @@ mod tests {
 
     #[test]
     fn test_for_each_till_row_id() {
-        let simple_elements = create_simple_elements::<f32>(vec![(6, 70.0), (14, 45.0), (17, 10.0), (18, 30.0), (21, 20.0)]);
+        let simple_elements = create_simple_elements::<f32>(vec![
+            (6, 70.0),
+            (14, 45.0),
+            (17, 10.0),
+            (18, 30.0),
+            (21, 20.0),
+        ]);
 
         let generic_elements_slice = GenericElementSlice::from_simple_slice(&simple_elements);
         let mut iterator = PostingListIterator::<f32, f32>::new(generic_elements_slice, None);

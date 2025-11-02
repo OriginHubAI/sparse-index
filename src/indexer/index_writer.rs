@@ -34,13 +34,16 @@ pub const MEMORY_BUDGET_NUM_BYTES_MAX: usize = u32::MAX as usize - MARGIN_IN_BYT
 
 /// Number of threads for concurrent index writing (not recommended to exceed 8).
 /// TODO: Consider making it have an actual effect.
+#[allow(dead_code)]
 pub const MAX_NUM_THREAD: usize = 8;
 
 /// Add document will block if the number of docs waiting in the queue to be indexed reaches `PIPELINE_MAX_SIZE_IN_DOCS`
 const PIPELINE_MAX_SIZE_IN_DOCS: usize = 10_000;
 
 fn error_in_index_worker_thread(context: &str) -> SparseError {
-    SparseError::ErrorInThread(format!("{context}. A worker thread encountered an error (io::Error most likely) or panicked."))
+    SparseError::ErrorInThread(format!(
+        "{context}. A worker thread encountered an error (io::Error most likely) or panicked."
+    ))
 }
 
 /// `IndexWriter` is used to insert data into an Index.
@@ -85,7 +88,10 @@ fn index_documents(
     grouped_sv_iterator: &mut dyn Iterator<Item = AddBatch>,
     segment_updater: &SegmentUpdater,
 ) -> crate::Result<()> {
-    debug!("{} [index documents] enter", thread::current().name().unwrap_or_default());
+    debug!(
+        "{} [index documents] enter",
+        thread::current().name().unwrap_or_default()
+    );
     let mmap_type: StorageType = index_settings.inverted_index_config.storage_type;
     assert_ne!(mmap_type, StorageType::Ram);
 
@@ -104,7 +110,12 @@ fn index_documents(
             segment_writer.index_row_content(sv)?;
         }
         let mem_usage = segment_writer.mem_usage()?;
-        trace!("{} [index_documents] mem_usage {}, true budget {}", thread::current().name().unwrap_or_default(), mem_usage, memory_budget - MARGIN_IN_BYTES);
+        trace!(
+            "{} [index_documents] mem_usage {}, true budget {}",
+            thread::current().name().unwrap_or_default(),
+            mem_usage,
+            memory_budget - MARGIN_IN_BYTES
+        );
         // If reach memory limit, we should serialize this segment.
         if mem_usage >= memory_budget - MARGIN_IN_BYTES {
             info!(
@@ -122,14 +133,21 @@ fn index_documents(
     }
 
     let rows_count = segment_writer.rows_count();
-    info!("{} [index documents] rows_count: {}", thread::current().name().unwrap_or_default(), rows_count);
+    info!(
+        "{} [index documents] rows_count: {}",
+        thread::current().name().unwrap_or_default(),
+        rows_count
+    );
     // this is ensured by the call to peek before starting the worker thread.
     assert!(rows_count > 0);
 
     // execute serialize.
     let file_relative_paths: Vec<PathBuf> = segment_writer.finalize()?;
     for path in file_relative_paths {
-        segment.index().directory().register_file_as_managed(&path)?;
+        segment
+            .index()
+            .directory()
+            .register_file_as_managed(&path)?;
     }
 
     let segment_with_rows_count = segment.clone().with_rows_count(rows_count);
@@ -144,7 +162,12 @@ fn index_documents(
 }
 
 impl IndexWriter {
-    pub(crate) fn new(index: &Index, num_threads: usize, memory_budget_in_bytes_per_thread: usize, directory_lock: DirectoryLock) -> crate::Result<Self> {
+    pub(crate) fn new(
+        index: &Index,
+        num_threads: usize,
+        memory_budget_in_bytes_per_thread: usize,
+        directory_lock: DirectoryLock,
+    ) -> crate::Result<Self> {
         if memory_budget_in_bytes_per_thread < MEMORY_BUDGET_NUM_BYTES_MIN {
             let err_msg = format!(
                 "The memory arena in bytes per thread needs to be at least \
@@ -153,10 +176,13 @@ impl IndexWriter {
             return Err(SparseError::InvalidArgument(err_msg));
         }
         if memory_budget_in_bytes_per_thread >= MEMORY_BUDGET_NUM_BYTES_MAX {
-            let err_msg = format!("The memory arena in bytes per thread cannot exceed {MEMORY_BUDGET_NUM_BYTES_MAX}");
+            let err_msg = format!(
+                "The memory arena in bytes per thread cannot exceed {MEMORY_BUDGET_NUM_BYTES_MAX}"
+            );
             return Err(SparseError::InvalidArgument(err_msg));
         }
-        let (document_sender, document_receiver) = crossbeam_channel::bounded(PIPELINE_MAX_SIZE_IN_DOCS);
+        let (document_sender, document_receiver) =
+            crossbeam_channel::bounded(PIPELINE_MAX_SIZE_IN_DOCS);
 
         let current_opstamp = index.load_metas()?.opstamp;
 
@@ -193,6 +219,7 @@ impl IndexWriter {
     }
 
     /// Accessor to the index.
+    #[allow(dead_code)]
     pub fn index(&self) -> &Index {
         &self.index
     }
@@ -209,11 +236,17 @@ impl IndexWriter {
         let former_workers_handles = std::mem::take(&mut self.workers_join_handle);
         for join_handle in former_workers_handles {
             // Block the current thread until the corresponding worker thread completes and returns a Result.
-            join_handle.join().map_err(|_| error_in_index_worker_thread("Worker thread panicked."))?.map_err(|_| error_in_index_worker_thread("Worker thread failed."))?;
+            join_handle
+                .join()
+                .map_err(|_| error_in_index_worker_thread("Worker thread panicked."))?
+                .map_err(|_| error_in_index_worker_thread("Worker thread failed."))?;
         }
 
         // Stop the merge threads in the segment updater.
-        let result = self.segment_updater.wait_merging_thread().map_err(|_| error_in_index_worker_thread("Failed to join merging thread."));
+        let result = self
+            .segment_updater
+            .wait_merging_thread()
+            .map_err(|_| error_in_index_worker_thread("Failed to join merging thread."));
 
         if let Err(ref e) = result {
             error!("Some merging thread failed {:?}", e);
@@ -223,11 +256,14 @@ impl IndexWriter {
     }
 
     #[doc(hidden)]
+    #[allow(dead_code)]
     pub fn add_segment(&self, segment_meta: SegmentMeta) -> crate::Result<()> {
         // let delete_cursor = self.delete_queue.cursor();
         let segment_entry = SegmentEntry::new(segment_meta, None);
         // segment updater 添加的是 segment entry
-        self.segment_updater.schedule_add_segment(segment_entry).wait()
+        self.segment_updater
+            .schedule_add_segment(segment_entry)
+            .wait()
     }
 
     /// Creates a new segment.
@@ -238,18 +274,21 @@ impl IndexWriter {
     /// It is safe to start writing file associated with the new `Segment`.
     /// These will not be garbage collected as long as an instance object of
     /// `SegmentMeta` object associated with the new `Segment` is "alive".
+    #[allow(dead_code)]
     pub fn new_segment(&self) -> Segment {
         self.index.new_segment()
     }
 
     fn operation_receiver(&self) -> crate::Result<AddBatchReceiver> {
-        self.index_writer_status.operation_receiver().ok_or_else(|| {
-            crate::SparseError::ErrorInThread(
-                "The index writer was killed. It can happen if an indexing worker encountered \
+        self.index_writer_status
+            .operation_receiver()
+            .ok_or_else(|| {
+                crate::SparseError::ErrorInThread(
+                    "The index writer was killed. It can happen if an indexing worker encountered \
                      an Io error for instance."
-                    .to_string(),
-            )
-        })
+                        .to_string(),
+                )
+            })
     }
 
     /// Spawns a new worker thread for indexing.
@@ -266,34 +305,47 @@ impl IndexWriter {
 
         let index = self.index.clone();
 
-        let join_handle: JoinHandle<crate::Result<()>> = thread::Builder::new().name(format!("thrd-sparse-index{}", self.worker_id)).spawn(move || {
-            loop {
-                let mut document_iterator = document_receiver_clone.clone().into_iter().filter(|batch| !batch.is_empty()).peekable();
+        let join_handle: JoinHandle<crate::Result<()>> = thread::Builder::new()
+            .name(format!("thrd-sparse-index{}", self.worker_id))
+            .spawn(move || {
+                loop {
+                    let mut document_iterator = document_receiver_clone
+                        .clone()
+                        .into_iter()
+                        .filter(|batch| !batch.is_empty())
+                        .peekable();
 
-                // The peeking here is to avoid creating a new segment's files
-                // if no document are available.
-                //
-                // This is a valid guarantee as the peeked document now belongs to
-                // our local iterator.
-                if let Some(batch) = document_iterator.peek() {
-                    assert!(!batch.is_empty());
-                } else {
-                    // No more documents.
-                    // It happens when there is a commit, or if the `IndexWriter`
-                    // was dropped.
-                    index_writer_bomb.defuse();
-                    return Ok(());
+                    // The peeking here is to avoid creating a new segment's files
+                    // if no document are available.
+                    //
+                    // This is a valid guarantee as the peeked document now belongs to
+                    // our local iterator.
+                    if let Some(batch) = document_iterator.peek() {
+                        assert!(!batch.is_empty());
+                    } else {
+                        // No more documents.
+                        // It happens when there is a commit, or if the `IndexWriter`
+                        // was dropped.
+                        index_writer_bomb.defuse();
+                        return Ok(());
+                    }
+
+                    index_documents(
+                        &index.index_settings(),
+                        mem_budget,
+                        index.new_segment(),
+                        &mut document_iterator,
+                        &segment_updater,
+                    )?;
                 }
-
-                index_documents(&index.index_settings(), mem_budget, index.new_segment(), &mut document_iterator, &segment_updater)?;
-            }
-        })?;
+            })?;
         self.worker_id += 1;
         self.workers_join_handle.push(join_handle);
         Ok(())
     }
 
     /// Accessor to the merge policy.
+    #[allow(dead_code)]
     pub fn get_merge_policy(&self) -> Arc<dyn MergePolicy> {
         self.segment_updater.get_merge_policy()
     }
@@ -312,6 +364,7 @@ impl IndexWriter {
     }
 
     /// Detects and removes the files that are not used by the index anymore.
+    #[allow(dead_code)]
     pub fn garbage_collect_files(&self) -> FutureResult<GarbageCollectionResult> {
         self.segment_updater.schedule_garbage_collect()
     }
@@ -319,6 +372,7 @@ impl IndexWriter {
     /// delete all data in index.
     ///
     /// TODO: Figure out the logic in `revert` and the effect of `self.committed_opstamp`
+    #[allow(dead_code)]
     pub fn delete_all_documents(&self) -> crate::Result<Opstamp> {
         // Delete segments
         self.segment_updater.remove_all_segments();
@@ -328,6 +382,7 @@ impl IndexWriter {
     }
 
     /// Merge the given set of segment_ids and return the new SegmentMeta.
+    #[allow(dead_code)]
     pub fn merge(&mut self, segment_ids: &[SegmentId]) -> FutureResult<Option<SegmentMeta>> {
         let merge_operation = self.segment_updater.make_merge_operation(segment_ids);
         let segment_updater = self.segment_updater.clone();
@@ -345,7 +400,8 @@ impl IndexWriter {
     ///
     /// TODO: Data in the old channel is likely to be lost. This comment may have issues, as the replaced channel is not returned to the user.
     fn recreate_document_channel(&mut self) {
-        let (document_sender, document_receiver) = crossbeam_channel::bounded(PIPELINE_MAX_SIZE_IN_DOCS);
+        let (document_sender, document_receiver) =
+            crossbeam_channel::bounded(PIPELINE_MAX_SIZE_IN_DOCS);
         self.operation_sender = document_sender;
         self.index_writer_status = IndexWriterStatus::from(document_receiver);
     }
@@ -366,9 +422,17 @@ impl IndexWriter {
         let document_receiver_res = self.operation_receiver();
 
         // take the directory lock to create a new index_writer.
-        let directory_lock = self._directory_lock.take().expect("The IndexWriter does not have any lock. This is a bug, please report.");
+        let directory_lock = self
+            ._directory_lock
+            .take()
+            .expect("The IndexWriter does not have any lock. This is a bug, please report.");
 
-        let new_index_writer = IndexWriter::new(&self.index, self.num_threads, self.memory_budget_in_bytes_per_thread, directory_lock)?;
+        let new_index_writer = IndexWriter::new(
+            &self.index,
+            self.num_threads,
+            self.memory_budget_in_bytes_per_thread,
+            directory_lock,
+        )?;
 
         // the current `self` is dropped right away because of this call.
         //
@@ -420,7 +484,10 @@ impl IndexWriter {
         //
         // This will move uncommitted segments to the state of
         // committed segments.
-        info!("[{}] [prepare_commit] tring prepare commit", thread::current().name().unwrap_or_default());
+        info!(
+            "[{}] [prepare_commit] tring prepare commit",
+            thread::current().name().unwrap_or_default()
+        );
 
         // this will drop the current document channel
         // and recreate a new one.
@@ -430,7 +497,9 @@ impl IndexWriter {
 
         // Block and wait for the old index threads to finish.
         for worker_handle in former_workers_join_handle {
-            let indexing_worker_result = worker_handle.join().map_err(|e| SparseError::ErrorInThread(format!("{e:?}")))?;
+            let indexing_worker_result = worker_handle
+                .join()
+                .map_err(|e| SparseError::ErrorInThread(format!("{e:?}")))?;
             indexing_worker_result?;
             // After ending an index thread, create a new one.
             self.add_indexing_worker()?;
@@ -438,7 +507,11 @@ impl IndexWriter {
 
         let commit_opstamp = self.stamper.stamp();
         let prepared_commit = PreparedCommit::new(self, commit_opstamp);
-        info!("[{}] [prepare_commit] commit has been finished, opstamp: {}", thread::current().name().unwrap_or_default(), commit_opstamp);
+        info!(
+            "[{}] [prepare_commit] commit has been finished, opstamp: {}",
+            thread::current().name().unwrap_or_default(),
+            commit_opstamp
+        );
 
         Ok(prepared_commit)
     }
@@ -471,6 +544,7 @@ impl IndexWriter {
     ///
     /// This is also the opstamp of the commit that is currently
     /// available for searchers.
+    #[allow(dead_code)]
     pub fn commit_opstamp(&self) -> Opstamp {
         self.committed_opstamp
     }
@@ -484,7 +558,10 @@ impl IndexWriter {
     /// document queue.
     pub fn add_document(&self, row_content: SparseRowContent) -> crate::Result<Opstamp> {
         let opstamp = self.stamper.stamp();
-        self.send_add_documents_batch(smallvec![AddOperation { opstamp, row_content }])?;
+        self.send_add_documents_batch(smallvec![AddOperation {
+            opstamp,
+            row_content
+        }])?;
         Ok(opstamp)
     }
 
@@ -495,6 +572,7 @@ impl IndexWriter {
     /// The total number of stamps generated by this method is `count + 1`;
     /// each operation gets a stamp from the `stamps` iterator and `last_opstamp`
     /// is for the batch itself.
+    #[allow(dead_code)]
     fn get_batch_opstamps(&self, count: Opstamp) -> (Opstamp, Range<Opstamp>) {
         let Range { start, end } = self.stamper.stamps(count + 1u64);
         let last_opstamp = end - 1;
@@ -516,6 +594,7 @@ impl IndexWriter {
     /// Similar to add and delete operations (see `IndexWriter.add_document` and
     /// `IndexWriter.delete_term`), changes made by calling `run` will only be visible to
     /// readers after `commit()` is called.
+    #[allow(dead_code)]
     pub fn run<I>(&self, user_operations: I) -> crate::Result<Opstamp>
     where
         I: IntoIterator<Item = UserOperation>,
@@ -533,7 +612,10 @@ impl IndexWriter {
         for (user_op, opstamp) in user_operations_it.zip(stamps) {
             match user_op {
                 UserOperation::Add(row_content) => {
-                    let add_operation = AddOperation { opstamp, row_content };
+                    let add_operation = AddOperation {
+                        opstamp,
+                        row_content,
+                    };
                     adds.push(add_operation);
                 }
             }

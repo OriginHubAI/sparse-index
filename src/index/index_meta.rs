@@ -1,6 +1,7 @@
 use super::SegmentComponent;
 use crate::core::{
-    COMPRESSED_INVERTED_INDEX_HEADERS_SUFFIX, COMPRESSED_INVERTED_INDEX_POSTING_BLOCKS_SUFFIX, COMPRESSED_INVERTED_INDEX_ROW_IDS_SUFFIX, INVERTED_INDEX_HEADERS_SUFFIX,
+    COMPRESSED_INVERTED_INDEX_HEADERS_SUFFIX, COMPRESSED_INVERTED_INDEX_POSTING_BLOCKS_SUFFIX,
+    COMPRESSED_INVERTED_INDEX_ROW_IDS_SUFFIX, INVERTED_INDEX_HEADERS_SUFFIX,
     INVERTED_INDEX_META_FILE_SUFFIX, INVERTED_INDEX_POSTINGS_SUFFIX,
 };
 use crate::index::SegmentId;
@@ -22,12 +23,26 @@ pub(crate) struct SegmentMetaInventory {
 impl SegmentMetaInventory {
     /// return all segment_metas in inventory.
     pub fn all(&self) -> Vec<SegmentMeta> {
-        self.inventory.list().into_iter().map(SegmentMeta::from).collect::<Vec<_>>()
+        self.inventory
+            .list()
+            .into_iter()
+            .map(SegmentMeta::from)
+            .collect::<Vec<_>>()
     }
 
     /// create new segment_meta and record it into inventory.
-    pub fn new_segment_meta(&self, directory: PathBuf, segment_id: SegmentId, rows_count: u32) -> SegmentMeta {
-        let inner = InnerSegmentMeta { directory, segment_id, rows_count, include_temp_sv_store: Arc::new(AtomicBool::new(true)) };
+    pub fn new_segment_meta(
+        &self,
+        directory: PathBuf,
+        segment_id: SegmentId,
+        rows_count: u32,
+    ) -> SegmentMeta {
+        let inner = InnerSegmentMeta {
+            directory,
+            segment_id,
+            rows_count,
+            include_temp_sv_store: Arc::new(AtomicBool::new(true)),
+        };
         SegmentMeta::from(self.inventory.track(inner))
     }
 }
@@ -44,7 +59,10 @@ impl fmt::Debug for SegmentMeta {
 }
 
 impl serde::Serialize for SegmentMeta {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<<S as serde::Serializer>::Ok, <S as serde::Serializer>::Error> {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<<S as serde::Serializer>::Ok, <S as serde::Serializer>::Error> {
         self.tracked.serialize(serializer)
     }
 }
@@ -65,7 +83,9 @@ impl SegmentMeta {
     ///
     /// It makes `.tmp` file can get GC.
     pub fn untrack_temp_svstore(&self) {
-        self.tracked.include_temp_sv_store.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.tracked
+            .include_temp_sv_store
+            .store(false, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// Return all file names used by this segment_meta.(files related in a single segment.)
@@ -73,7 +93,9 @@ impl SegmentMeta {
     ///
     /// It's important for these files will not used by segment anymore.
     pub fn list_files(&self) -> HashSet<PathBuf> {
-        SegmentComponent::iterator().map(|component| self.relative_path(*component)).collect::<HashSet<PathBuf>>()
+        SegmentComponent::iterator()
+            .map(|component| self.relative_path(*component))
+            .collect::<HashSet<PathBuf>>()
     }
 
     // TODO: refine for different version.
@@ -83,9 +105,15 @@ impl SegmentMeta {
             SegmentComponent::InvertedIndexMeta => INVERTED_INDEX_META_FILE_SUFFIX.to_string(),
             SegmentComponent::InvertedIndexHeaders => INVERTED_INDEX_HEADERS_SUFFIX.to_string(),
             SegmentComponent::InvertedIndexPostings => INVERTED_INDEX_POSTINGS_SUFFIX.to_string(),
-            SegmentComponent::CompressedInvertedIndexHeaders => COMPRESSED_INVERTED_INDEX_HEADERS_SUFFIX.to_string(),
-            SegmentComponent::CompressedInvertedIndexRowIds => COMPRESSED_INVERTED_INDEX_ROW_IDS_SUFFIX.to_string(),
-            SegmentComponent::CompressedInvertedIndexBlocks => COMPRESSED_INVERTED_INDEX_POSTING_BLOCKS_SUFFIX.to_string(), // SegmentComponent::Delete => ".delete".to_string(),
+            SegmentComponent::CompressedInvertedIndexHeaders => {
+                COMPRESSED_INVERTED_INDEX_HEADERS_SUFFIX.to_string()
+            }
+            SegmentComponent::CompressedInvertedIndexRowIds => {
+                COMPRESSED_INVERTED_INDEX_ROW_IDS_SUFFIX.to_string()
+            }
+            SegmentComponent::CompressedInvertedIndexBlocks => {
+                COMPRESSED_INVERTED_INDEX_POSTING_BLOCKS_SUFFIX.to_string()
+            } // SegmentComponent::Delete => ".delete".to_string(),
         });
         PathBuf::from(path)
     }
@@ -104,13 +132,15 @@ impl SegmentMeta {
     pub(crate) fn with_rows_count(self, rows_count: RowId) -> SegmentMeta {
         assert_eq!(self.tracked.rows_count, 0);
         // assert!(self.tracked.deletes.is_none());
-        let tracked = self.tracked.map(move |inner_meta: &InnerSegmentMeta| InnerSegmentMeta {
-            directory: inner_meta.directory.clone(),
-            segment_id: inner_meta.segment_id,
-            rows_count,
-            // deletes: None,
-            include_temp_sv_store: Arc::new(AtomicBool::new(true)),
-        });
+        let tracked = self
+            .tracked
+            .map(move |inner_meta: &InnerSegmentMeta| InnerSegmentMeta {
+                directory: inner_meta.directory.clone(),
+                segment_id: inner_meta.segment_id,
+                rows_count,
+                // deletes: None,
+                include_temp_sv_store: Arc::new(AtomicBool::new(true)),
+            });
         SegmentMeta { tracked }
     }
 }
@@ -134,7 +164,9 @@ fn default_temp_store() -> Arc<AtomicBool> {
 impl InnerSegmentMeta {
     /// consume InnerSegmentMeta and put it into inventory.
     pub fn track(self, inventory: &SegmentMetaInventory) -> SegmentMeta {
-        SegmentMeta { tracked: inventory.inventory.track(self) }
+        SegmentMeta {
+            tracked: inventory.inventory.track(self),
+        }
     }
 }
 
@@ -155,18 +187,30 @@ pub struct IndexMeta {
 
 impl fmt::Debug for IndexMeta {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", serde_json::ser::to_string(self).expect("JSON serialization for IndexMeta should never fail."))
+        write!(
+            f,
+            "{}",
+            serde_json::ser::to_string(self)
+                .expect("JSON serialization for IndexMeta should never fail.")
+        )
     }
 }
 
 impl IndexMeta {
     /// Create a brand new IndexMeta, doesn't contain any segment.
     pub fn default() -> Self {
-        Self { segments: Vec::new(), opstamp: 0u64, payload: None }
+        Self {
+            segments: Vec::new(),
+            opstamp: 0u64,
+            payload: None,
+        }
     }
 
     /// parse meta.json into IndexMeta obj.
-    pub(crate) fn deserialize(meta_json: &str, inventory: &SegmentMetaInventory) -> serde_json::Result<IndexMeta> {
+    pub(crate) fn deserialize(
+        meta_json: &str,
+        inventory: &SegmentMetaInventory,
+    ) -> serde_json::Result<IndexMeta> {
         let untracked_meta_json: UntrackedIndexMeta = serde_json::from_str(meta_json)?;
         Ok(untracked_meta_json.track(inventory))
     }
@@ -189,7 +233,11 @@ impl UntrackedIndexMeta {
     /// Consume `UntrackedIndexMeta` and generate a new `IndexMeta` object.
     pub fn track(self, inventory: &SegmentMetaInventory) -> IndexMeta {
         IndexMeta {
-            segments: self.segments.into_iter().map(|inner_seg_meta| inner_seg_meta.track(inventory)).collect::<Vec<SegmentMeta>>(),
+            segments: self
+                .segments
+                .into_iter()
+                .map(|inner_seg_meta| inner_seg_meta.track(inventory))
+                .collect::<Vec<SegmentMeta>>(),
             opstamp: self.opstamp,
             payload: self.payload,
         }
@@ -202,7 +250,11 @@ mod tests {
 
     #[test]
     fn test_serialize_metas() {
-        let index_metas = IndexMeta { segments: Vec::new(), opstamp: 0u64, payload: None };
+        let index_metas = IndexMeta {
+            segments: Vec::new(),
+            opstamp: 0u64,
+            payload: None,
+        };
         let json = serde_json::ser::to_string(&index_metas).expect("serialization failed");
         assert_eq!(json, r#"{"segments":[],"opstamp":0}"#);
 

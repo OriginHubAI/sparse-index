@@ -1,86 +1,133 @@
 use crate::api::cxx_ffi::converter::CXX_STRING_CONVERTER;
 use crate::api::cxx_ffi::utils::{ApiUtils, IndexManager};
-use crate::api::cxx_ffi::{ffi_commit_index_impl, ffi_create_index_with_parameter_impl, ffi_free_index_writer_impl, ffi_insert_sparse_vector_impl};
+use crate::api::cxx_ffi::{
+    ffi_commit_index_impl, ffi_create_index_with_parameter_impl, ffi_free_index_writer_impl,
+    ffi_insert_sparse_vector_impl,
+};
 use crate::core::SparseVector;
-use crate::{ffi::*, RowId};
+use crate::{ffi::*, info_ck, RowId};
 use cxx::{let_cxx_string, CxxString};
 
+/// Create a new index.
 pub fn ffi_create_index(index_path: &CxxString) -> FFIBoolResult {
-    let_cxx_string!(parameter = "{}");
+    let_cxx_string!(parameter = "{\"inverted_index_config\": {}}");
     ffi_create_index_with_parameter(index_path, &parameter)
 }
 
-pub fn ffi_create_index_with_parameter(index_path: &CxxString, index_json_parameter: &CxxString) -> FFIBoolResult {
-    static FUNC_NAME: &str = "ffi_create_index_with_parameter";
+/// Create a new index with a JSON parameter.
+pub fn ffi_create_index_with_parameter(
+    index_path: &CxxString,
+    index_json_parameter: &CxxString,
+) -> FFIBoolResult {
+    const FUNC_NAME: &str = "ffi_create_index_with_parameter";
 
-    let index_path: String = match CXX_STRING_CONVERTER.convert(index_path) {
-        Ok(path) => path,
-        Err(e) => {
-            return ApiUtils::handle_error(FUNC_NAME, "failed convert 'index_path'", e.to_string());
-        }
+    let convert_and_process = || {
+        let path = CXX_STRING_CONVERTER
+            .convert(index_path)
+            .map_err(|e| format!("failed to convert 'index_path': {}", e))?;
+        let json = CXX_STRING_CONVERTER
+            .convert(index_json_parameter)
+            .map_err(|e| format!("failed to convert 'index_json_parameter': {}", e))?;
+
+        IndexManager::prepare_directory(&path)
+            .map_err(|e| format!("failed to prepare directory: {}", e))?;
+
+        info_ck!(function: FUNC_NAME, "index_path:[{}], parameter:[{}]", path, json);
+
+        ffi_create_index_with_parameter_impl(&path, &json)
+            .map_err(|e| format!("failed to create index with parameter: {}", e))
     };
 
-    let index_json_parameter: String = match CXX_STRING_CONVERTER.convert(index_json_parameter) {
-        Ok(json) => json,
-        Err(e) => {
-            return ApiUtils::handle_error(FUNC_NAME, "Can't convert 'index_json_parameter'", e.to_string());
-        }
-    };
-
-    if let Err(error) = IndexManager::prepare_directory(&index_path) {
-        return ApiUtils::handle_error(FUNC_NAME, "failed to prepare directory", error.to_string());
-    }
-
-    match ffi_create_index_with_parameter_impl(&index_path, &index_json_parameter) {
-        Ok(result) => FFIBoolResult { result, error: FFIError { is_error: false, message: String::new() } },
-        Err(e) => ApiUtils::handle_error(FUNC_NAME, "failed to create index with parameter", e.to_string()),
-    }
-}
-
-pub fn ffi_insert_sparse_vector(index_path: &CxxString, row_id: RowId, sparse_vector: &Vec<TupleElement>) -> FFIBoolResult {
-    static FUNC_NAME: &str = "ffi_insert_sparse_vector";
-
-    let index_path: String = match CXX_STRING_CONVERTER.convert(index_path) {
-        Ok(path) => path,
-        Err(e) => return ApiUtils::handle_error(FUNC_NAME, "failed convert 'index_path'", e.to_string()),
-    };
-    let sparse_vector: SparseVector = sparse_vector.clone().try_into().unwrap();
-
-    match ffi_insert_sparse_vector_impl(&index_path, row_id, &sparse_vector) {
-        Ok(result) => FFIBoolResult { result, error: FFIError { is_error: false, message: String::new() } },
-        Err(e) => ApiUtils::handle_error(FUNC_NAME, "failed add sparse row content to index", e.to_string()),
+    match convert_and_process() {
+        Ok(result) => FFIBoolResult {
+            result,
+            error: FFIError {
+                is_error: false,
+                message: String::new(),
+            },
+        },
+        Err(error_msg) => ApiUtils::handle_error(FUNC_NAME, "", error_msg),
     }
 }
 
-/// 将索引存储到本地
+/// Insert a sparse vector into the index.
+pub fn ffi_insert_sparse_vector(
+    index_path: &CxxString,
+    row_id: RowId,
+    sparse_vector: &Vec<TupleElement>,
+) -> FFIBoolResult {
+    const FUNC_NAME: &str = "ffi_insert_sparse_vector";
+
+    let convert_and_insert = || {
+        let path = CXX_STRING_CONVERTER
+            .convert(index_path)
+            .map_err(|e| format!("failed to convert 'index_path': {}", e))?;
+
+        let vector: SparseVector = sparse_vector
+            .clone()
+            .try_into()
+            .map_err(|_| "failed to convert sparse vector")?;
+
+        ffi_insert_sparse_vector_impl(&path, row_id, &vector)
+            .map_err(|e| format!("failed to add sparse row content to index: {}", e))
+    };
+
+    match convert_and_insert() {
+        Ok(result) => FFIBoolResult {
+            result,
+            error: FFIError {
+                is_error: false,
+                message: String::new(),
+            },
+        },
+        Err(error_msg) => ApiUtils::handle_error(FUNC_NAME, "", error_msg),
+    }
+}
+
+/// Commit the index to disk.
 pub fn ffi_commit_index(index_path: &CxxString) -> FFIBoolResult {
-    static FUNC_NAME: &str = "ffi_commit_index";
+    const FUNC_NAME: &str = "ffi_commit_index";
 
-    let index_path: String = match CXX_STRING_CONVERTER.convert(index_path) {
-        Ok(path) => path,
-        Err(e) => return ApiUtils::handle_error(FUNC_NAME, "failed convert 'index_path'", e.to_string()),
+    let convert_and_commit = || {
+        let path = CXX_STRING_CONVERTER
+            .convert(index_path)
+            .map_err(|e| format!("failed convert 'index_path': {}", e))?;
+
+        ffi_commit_index_impl(&path).map_err(|e| format!("failed commit index: {}", e))
     };
 
-    match ffi_commit_index_impl(&index_path) {
-        Ok(result) => FFIBoolResult { result, error: FFIError { is_error: false, message: String::new() } },
-        Err(e) => ApiUtils::handle_error(FUNC_NAME, "failed commit index", e.to_string()),
+    match convert_and_commit() {
+        Ok(result) => FFIBoolResult {
+            result,
+            error: FFIError {
+                is_error: false,
+                message: String::new(),
+            },
+        },
+        Err(error_msg) => ApiUtils::handle_error(FUNC_NAME, "", error_msg),
     }
 }
 
+/// Free the index writer.
 pub fn ffi_free_index_writer(index_path: &CxxString) -> FFIBoolResult {
-    static FUNC_NAME: &str = "ffi_free_index_writer";
+    const FUNC_NAME: &str = "ffi_free_index_writer";
 
-    let index_path: String = match CXX_STRING_CONVERTER.convert(index_path) {
-        Ok(path) => path,
-        Err(e) => {
-            return ApiUtils::handle_error(FUNC_NAME, "Can't convert 'index_path'", e.to_string());
-        }
+    let convert_and_free = || {
+        let path = CXX_STRING_CONVERTER
+            .convert(index_path)
+            .map_err(|e| format!("failed to convert 'index_path': {}", e))?;
+
+        ffi_free_index_writer_impl(&path).map_err(|e| format!("failed to free index writer: {}", e))
     };
 
-    match ffi_free_index_writer_impl(&index_path) {
-        Ok(result) => FFIBoolResult { result, error: FFIError { is_error: false, message: String::new() } },
-        Err(e) => {
-            return ApiUtils::handle_error(FUNC_NAME, "Error freeing index writer", e.to_string());
-        }
+    match convert_and_free() {
+        Ok(result) => FFIBoolResult {
+            result,
+            error: FFIError {
+                is_error: false,
+                message: String::new(),
+            },
+        },
+        Err(error_msg) => ApiUtils::handle_error(FUNC_NAME, "", error_msg),
     }
 }

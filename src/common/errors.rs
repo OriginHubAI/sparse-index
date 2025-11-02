@@ -3,10 +3,11 @@ use std::{path::PathBuf, str::Utf8Error, sync::Arc};
 use thiserror::Error;
 
 use crate::core::{InvertedIndexError, PostingListError};
-use crate::directory::error;
 use crate::{
     core::FileOperationError,
-    directory::error::{Incompatibility, LockError, OpenDirectoryError, OpenReadError, OpenWriteError},
+    directory::error::{
+        Incompatibility, LockError, OpenDirectoryError, OpenReadError, OpenWriteError,
+    },
 };
 
 #[derive(Debug, Error)]
@@ -41,12 +42,18 @@ pub struct DataCorruption {
 impl DataCorruption {
     /// Creates a `DataCorruption` Error.
     pub fn new(filepath: PathBuf, comment: String) -> DataCorruption {
-        DataCorruption { filepath: Some(filepath), comment }
+        DataCorruption {
+            filepath: Some(filepath),
+            comment,
+        }
     }
 
     /// Creates a `DataCorruption` Error, when the filepath is irrelevant.
     pub fn comment_only<TStr: ToString>(comment: TStr) -> DataCorruption {
-        DataCorruption { filepath: None, comment: comment.to_string() }
+        DataCorruption {
+            filepath: None,
+            comment: comment.to_string(),
+        }
     }
 }
 

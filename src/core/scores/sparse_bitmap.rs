@@ -7,7 +7,9 @@ pub struct SparseBitmap {
 
 impl Default for SparseBitmap {
     fn default() -> Self {
-        Self { alive_row_ids: vec![] }
+        Self {
+            alive_row_ids: vec![],
+        }
     }
 }
 
@@ -28,7 +30,11 @@ impl From<Vec<RowId>> for SparseBitmap {
         // O(n) try get max row_id, we use it to calculate bitmap(u8 vec) size
         let max_row_id = match value.iter().max() {
             Some(&max) => max,
-            None => return Self { alive_row_ids: vec![] },
+            None => {
+                return Self {
+                    alive_row_ids: vec![],
+                }
+            }
         };
         let u8_bitmap_size = (max_row_id as usize / 8) + 1;
         let mut bitmap = vec![0u8; u8_bitmap_size];
@@ -39,13 +45,17 @@ impl From<Vec<RowId>> for SparseBitmap {
             bitmap[byte_index] |= 1 << bit_index;
         }
 
-        Self { alive_row_ids: bitmap }
+        Self {
+            alive_row_ids: bitmap,
+        }
     }
 }
 
 impl From<Vec<u8>> for SparseBitmap {
     fn from(value: Vec<u8>) -> Self {
-        Self { alive_row_ids: value }
+        Self {
+            alive_row_ids: value,
+        }
     }
 }
 

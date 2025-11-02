@@ -9,9 +9,12 @@ pub struct ScoresMemoryPool {
 
 impl ScoresMemoryPool {
     pub fn new() -> Self {
-        ScoresMemoryPool { pool: Mutex::new(Vec::with_capacity(*POOL_KEEP_LIMIT)) }
+        ScoresMemoryPool {
+            pool: Mutex::new(Vec::with_capacity(*POOL_KEEP_LIMIT)),
+        }
     }
 
+    #[allow(dead_code)]
     pub fn get(&self) -> PooledScoresHandle {
         match self.pool.lock().pop() {
             None => PooledScoresHandle::new(self, vec![]),

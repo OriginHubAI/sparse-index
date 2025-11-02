@@ -27,19 +27,28 @@ pub type Result<T> = std::result::Result<T, SparseError>;
 /// of the index.
 pub static META_FILEPATH: Lazy<&'static Path> = Lazy::new(|| Path::new("meta.json"));
 
-/// The managed file contains a list of files that were created by the tantivy
-/// and will therefore be garbage collected when they are deemed useless by tantivy.
+/// The managed file contains a list of files that were created by the sparse-index
+/// and will therefore be garbage collected when they are deemed useless by sparse-index.
 ///
-/// Removing this file is safe, but will prevent the garbage collection of all of the file that
-/// are currently in the directory
+/// Removing this file is safe, but will prevent the garbage collection of all of the files that
+/// are currently in the directory.
 pub static MANAGED_FILEPATH: Lazy<&'static Path> = Lazy::new(|| Path::new(".managed.json"));
+
 /// Index format version.
 pub const INDEX_FORMAT_VERSION: u32 = 6;
-/// Oldest index format version this tantivy version can read.
+
+/// Oldest index format version this sparse-index version can read.
 pub const INDEX_FORMAT_OLDEST_SUPPORTED_VERSION: u32 = 4;
 
 // re-export log ffi function.
-pub use api::cxx_ffi::{sparse_index_log4rs_initialize, sparse_index_log4rs_initialize_with_callback};
+pub use api::cxx_ffi::{
+    sparse_index_log4rs_initialize, sparse_index_log4rs_initialize_with_callback,
+};
+
+pub use api::cxx_ffi::{
+    ffi_commit_index, ffi_create_index, ffi_create_index_with_parameter, ffi_free_index_reader,
+    ffi_insert_sparse_vector, ffi_load_index_reader, ffi_sparse_search,
+};
 
 #[cxx::bridge(namespace = "SPARSE")]
 pub mod ffi {
@@ -93,11 +102,18 @@ pub mod ffi {
         /* index manager */
         pub fn ffi_create_index(index_path: &CxxString) -> FFIBoolResult;
 
-        pub fn ffi_create_index_with_parameter(index_path: &CxxString, index_json_parameter: &CxxString) -> FFIBoolResult;
+        pub fn ffi_create_index_with_parameter(
+            index_path: &CxxString,
+            index_json_parameter: &CxxString,
+        ) -> FFIBoolResult;
 
         pub fn ffi_commit_index(index_path: &CxxString) -> FFIBoolResult;
 
-        pub fn ffi_insert_sparse_vector(index_path: &CxxString, row_id: u32, sparse_vector: &Vec<TupleElement>) -> FFIBoolResult;
+        pub fn ffi_insert_sparse_vector(
+            index_path: &CxxString,
+            row_id: u32,
+            sparse_vector: &Vec<TupleElement>,
+        ) -> FFIBoolResult;
         pub fn ffi_free_index_writer(index_path: &CxxString) -> FFIBoolResult;
 
         /* index searcher */
@@ -105,15 +121,22 @@ pub mod ffi {
 
         pub fn ffi_free_index_reader(index_path: &CxxString) -> FFIBoolResult;
 
-        pub fn ffi_sparse_search(index_path: &CxxString, sparse_vector: &Vec<TupleElement>, filter: &CxxVector<u8>, enable_filter: bool, top_k: u32) -> FFIScoreResult;
+        pub fn ffi_sparse_search(
+            index_path: &CxxString,
+            sparse_vector: &Vec<TupleElement>,
+            filter: &CxxVector<u8>,
+            enable_filter: bool,
+            top_k: u32,
+            brute_force: bool,
+        ) -> FFIScoreResult;
     }
 }
 
 impl Eq for ScoredPointOffset {}
 
-impl PartialEq<Self> for ScoredPointOffset {
+impl PartialEq for ScoredPointOffset {
     fn eq(&self, other: &Self) -> bool {
-        self.cmp(other) == Ordering::Equal
+        OrderedFloat(self.score) == OrderedFloat(other.score)
     }
 }
 
@@ -131,23 +154,37 @@ impl PartialOrd for ScoredPointOffset {
 
 #[cfg(test)]
 mod tests {
-    use std::cmp::Ordering;
-
     use crate::ffi::ScoredPointOffset;
+    use std::cmp::Ordering;
 
     #[test]
     fn test_equality() {
-        let a = ScoredPointOffset { row_id: 1, score: 1.0 };
-        let b = ScoredPointOffset { row_id: 2, score: 1.0 };
-        let c = ScoredPointOffset { row_id: 3, score: 2.0 };
+        let a = ScoredPointOffset {
+            row_id: 1,
+            score: 1.0,
+        };
+        let b = ScoredPointOffset {
+            row_id: 2,
+            score: 1.0,
+        };
+        let c = ScoredPointOffset {
+            row_id: 3,
+            score: 2.0,
+        };
         assert_eq!(a, b);
         assert_ne!(a, c);
     }
 
     #[test]
     fn test_ordering() {
-        let a = ScoredPointOffset { row_id: 1, score: 1.0 };
-        let b = ScoredPointOffset { row_id: 2, score: 2.0 };
+        let a = ScoredPointOffset {
+            row_id: 1,
+            score: 1.0,
+        };
+        let b = ScoredPointOffset {
+            row_id: 2,
+            score: 2.0,
+        };
         assert!(a < b);
         assert_eq!(a.cmp(&b), Ordering::Less);
         assert_eq!(b.cmp(&a), Ordering::Greater);
@@ -155,9 +192,18 @@ mod tests {
 
     #[test]
     fn test_partial_cmp() {
-        let a = ScoredPointOffset { row_id: 1, score: 1.0 };
-        let b = ScoredPointOffset { row_id: 2, score: 1.0 };
-        let c = ScoredPointOffset { row_id: 3, score: 2.0 };
+        let a = ScoredPointOffset {
+            row_id: 1,
+            score: 1.0,
+        };
+        let b = ScoredPointOffset {
+            row_id: 2,
+            score: 1.0,
+        };
+        let c = ScoredPointOffset {
+            row_id: 3,
+            score: 2.0,
+        };
         assert_eq!(a.partial_cmp(&b), Some(Ordering::Equal));
         assert_eq!(a.partial_cmp(&c), Some(Ordering::Less));
         assert_eq!(c.partial_cmp(&a), Some(Ordering::Greater));

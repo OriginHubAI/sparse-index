@@ -1,4 +1,4 @@
-use std::cmp::{Ord, Ordering};
+use std::cmp::Ordering;
 use std::error::Error;
 use std::fmt;
 use std::str::FromStr;
@@ -71,6 +71,7 @@ impl SegmentId {
     /// Build a `SegmentId` string from the full uuid string.
     ///
     /// E.g. "a5c4dfcbdfe645089129e308e26d5523"
+    #[allow(dead_code)]
     pub fn from_uuid_string(uuid_string: &str) -> Result<SegmentId, SegmentIdParseError> {
         FromStr::from_str(uuid_string)
     }

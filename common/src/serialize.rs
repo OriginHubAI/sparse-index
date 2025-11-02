@@ -100,7 +100,9 @@ impl<Left: BinarySerializable, Right: BinarySerializable> BinarySerializable for
         Ok((Left::deserialize(reader)?, Right::deserialize(reader)?))
     }
 }
-impl<Left: BinarySerializable + FixedSize, Right: BinarySerializable + FixedSize> FixedSize for (Left, Right) {
+impl<Left: BinarySerializable + FixedSize, Right: BinarySerializable + FixedSize> FixedSize
+    for (Left, Right)
+{
     const SIZE_IN_BYTES: usize = Left::SIZE_IN_BYTES + Right::SIZE_IN_BYTES;
 }
 
@@ -219,7 +221,10 @@ impl BinarySerializable for bool {
         match val {
             0 => Ok(false),
             1 => Ok(true),
-            _ => Err(io::Error::new(io::ErrorKind::InvalidData, "invalid bool value on deserialization, data corrupted")),
+            _ => Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid bool value on deserialization, data corrupted",
+            )),
         }
     }
 }
@@ -238,7 +243,9 @@ impl BinarySerializable for String {
     fn deserialize<R: Read>(reader: &mut R) -> io::Result<String> {
         let string_length = VInt::deserialize(reader)?.val() as usize;
         let mut result = String::with_capacity(string_length);
-        reader.take(string_length as u64).read_to_string(&mut result)?;
+        reader
+            .take(string_length as u64)
+            .read_to_string(&mut result)?;
         Ok(result)
     }
 }
@@ -253,7 +260,9 @@ impl<'a> BinarySerializable for Cow<'a, str> {
     fn deserialize<R: Read>(reader: &mut R) -> io::Result<Cow<'a, str>> {
         let string_length = VInt::deserialize(reader)?.val() as usize;
         let mut result = String::with_capacity(string_length);
-        reader.take(string_length as u64).read_to_string(&mut result)?;
+        reader
+            .take(string_length as u64)
+            .read_to_string(&mut result)?;
         Ok(Cow::Owned(result))
     }
 }

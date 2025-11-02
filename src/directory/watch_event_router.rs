@@ -41,6 +41,7 @@ pub struct WatchCallbackList {
 /// When all cloned WatchHandle objects are discarded, the associated callback functions will no longer be used.
 #[must_use = "This `WatchHandle` controls the lifetime of the watch and should therefore be used."]
 #[derive(Clone)]
+#[allow(dead_code)]
 pub struct WatchHandle(Arc<WatchCallback>);
 
 impl WatchHandle {
@@ -92,14 +93,19 @@ impl WatchCallbackList {
             let _ = sender.send(Ok(()));
             return result;
         }
-        let spawn_res = std::thread::Builder::new().name("watch-callbacks".to_string()).spawn(move || {
-            for callback in callbacks {
-                callback.call();
-            }
-            let _ = sender.send(Ok(()));
-        });
+        let spawn_res = std::thread::Builder::new()
+            .name("watch-callbacks".to_string())
+            .spawn(move || {
+                for callback in callbacks {
+                    callback.call();
+                }
+                let _ = sender.send(Ok(()));
+            });
         if let Err(err) = spawn_res {
-            error!("Failed to spawn thread to call watch callbacks. Cause: {:?}", err);
+            error!(
+                "Failed to spawn thread to call watch callbacks. Cause: {:?}",
+                err
+            );
         }
         result
     }

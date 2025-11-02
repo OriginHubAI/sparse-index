@@ -17,7 +17,9 @@ pub struct IndexSettings {
 
 impl From<InvertedIndexConfig> for IndexSettings {
     fn from(value: InvertedIndexConfig) -> Self {
-        Self { inverted_index_config: value }
+        Self {
+            inverted_index_config: value,
+        }
     }
 }
 

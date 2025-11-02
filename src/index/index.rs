@@ -22,14 +22,25 @@ use super::{IndexBuilder, IndexSettings, Segment, SegmentId, SegmentMeta};
 /// Read the `meta.json` file from the current index directory based on the directory path.
 /// Convert the untracked `UntrackedIndexMeta` to `IndexMeta` (tracked by inventory).
 /// Return the `IndexMeta` object.
-fn load_metas(directory: &dyn Directory, inventory: &SegmentMetaInventory) -> crate::Result<IndexMeta> {
+fn load_metas(
+    directory: &dyn Directory,
+    inventory: &SegmentMetaInventory,
+) -> crate::Result<IndexMeta> {
     let meta_data = directory.atomic_read(&META_FILEPATH)?;
     let meta_string = String::from_utf8(meta_data).map_err(|_utf8_err| {
         error!("Meta data is not valid utf8.");
-        DataCorruption::new(META_FILEPATH.to_path_buf(), "Meta file does not contain valid utf8 file.".to_string())
+        DataCorruption::new(
+            META_FILEPATH.to_path_buf(),
+            "Meta file does not contain valid utf8 file.".to_string(),
+        )
     })?;
     IndexMeta::deserialize(&meta_string, inventory)
-        .map_err(|e| DataCorruption::new(META_FILEPATH.to_path_buf(), format!("Meta file cannot be deserialized. {e:?}. Content: {meta_string:?}")))
+        .map_err(|e| {
+            DataCorruption::new(
+                META_FILEPATH.to_path_buf(),
+                format!("Meta file cannot be deserialized. {e:?}. Content: {meta_string:?}"),
+            )
+        })
         .map_err(From::from)
 }
 
@@ -58,7 +69,10 @@ impl Index {
         Ok(())
     }
 
-    pub fn set_shared_multithread_executor(&mut self, shared_thread_pool: Arc<Executor>) -> crate::Result<()> {
+    pub fn set_shared_multithread_executor(
+        &mut self,
+        shared_thread_pool: Arc<Executor>,
+    ) -> crate::Result<()> {
         self.executor = shared_thread_pool.clone();
         Ok(())
     }
@@ -72,7 +86,11 @@ impl Index {
 // For index create and write.
 impl Index {
     /// Create [`Index`] with custom [`Directory`] and [`IndexSettings`]
-    pub fn create<T: Into<Box<dyn Directory>>>(dir: T, settings: IndexSettings) -> crate::Result<Index> {
+    #[allow(dead_code)]
+    pub fn create<T: Into<Box<dyn Directory>>>(
+        dir: T,
+        settings: IndexSettings,
+    ) -> crate::Result<Index> {
         let dir: Box<dyn Directory> = dir.into();
         let builder: IndexBuilder = IndexBuilder::new();
         builder.with_settings(settings).create(dir)
@@ -80,8 +98,13 @@ impl Index {
 
     /// Create [`Index`] with given **path** and [`IndexSettings`], **path** may be like `/home/user/test/`.
     /// [`Index`] will be created with mmap mode.
-    pub fn create_in_dir<P: AsRef<Path>>(directory_path: P, settings: IndexSettings) -> crate::Result<Index> {
-        IndexBuilder::new().with_settings(settings).create_in_dir(directory_path)
+    pub fn create_in_dir<P: AsRef<Path>>(
+        directory_path: P,
+        settings: IndexSettings,
+    ) -> crate::Result<Index> {
+        IndexBuilder::new()
+            .with_settings(settings)
+            .create_in_dir(directory_path)
     }
 
     /// Create a new segment_meta (for advanced users only).
@@ -89,7 +112,11 @@ impl Index {
     /// As long as the `SegmentMeta` exists, the files associated with it are guaranteed
     /// not to be garbage collected, regardless of whether the segment is recorded as part of the index.
     pub fn new_segment_meta(&self, segment_id: SegmentId, rows_count: RowId) -> SegmentMeta {
-        self.inventory.new_segment_meta(self.directory().get_path().unwrap(), segment_id, rows_count)
+        self.inventory.new_segment_meta(
+            self.directory().get_path().unwrap(),
+            segment_id,
+            rows_count,
+        )
     }
 
     /// Open a new index writer and attempt to acquire a lock file.
@@ -105,21 +132,33 @@ impl Index {
     /// # Errors
     /// If the lock file already exists, return `Error::DirectoryLockBusy` or `Error::IoError`.
     /// If the memory allocation per thread is too small or too large, return `SparseError::InvalidArgument`.
-    pub fn writer_with_num_threads(&self, num_threads: usize, overall_memory_budget_in_bytes: usize) -> crate::Result<IndexWriter> {
-        let directory_lock = self.directory.acquire_lock(&INDEX_WRITER_LOCK).map_err(|err| {
-            SparseError::LockFailure(
-                err,
-                Some(
-                    "Failed to acquire index lock. If you are using a regular directory, this \
+    pub fn writer_with_num_threads(
+        &self,
+        num_threads: usize,
+        overall_memory_budget_in_bytes: usize,
+    ) -> crate::Result<IndexWriter> {
+        let directory_lock = self
+            .directory
+            .acquire_lock(&INDEX_WRITER_LOCK)
+            .map_err(|err| {
+                SparseError::LockFailure(
+                    err,
+                    Some(
+                        "Failed to acquire index lock. If you are using a regular directory, this \
                          means there is already an `IndexWriter` working on this `Directory`, in \
                          this process or in a different process."
-                        .to_string(),
-                ),
-            )
-        })?;
+                            .to_string(),
+                    ),
+                )
+            })?;
         let memory_arena_in_bytes_per_thread = overall_memory_budget_in_bytes / num_threads;
 
-        IndexWriter::new(self, num_threads, memory_arena_in_bytes_per_thread, directory_lock)
+        IndexWriter::new(
+            self,
+            num_threads,
+            memory_arena_in_bytes_per_thread,
+            directory_lock,
+        )
     }
 
     /// Memory budget of 15MB, used for testing only.
@@ -136,6 +175,7 @@ impl Index {
     /// # Errors
     /// If the lock file already exists, return `Error::FileAlreadyExists`.
     /// If the memory allocation per thread is too small or too large, return `TantivyError::InvalidArgument`.
+    #[allow(dead_code)]
     pub fn writer(&self, memory_budget_in_bytes: usize) -> crate::Result<IndexWriter> {
         let mut num_threads = std::cmp::min(num_cpus::get(), MAX_NUM_THREAD);
         let memory_budget_num_bytes_per_thread = memory_budget_in_bytes / num_threads;
@@ -149,7 +189,11 @@ impl Index {
 
     /// Creates a new segment.
     pub fn new_segment(&self) -> Segment {
-        let segment_meta = self.inventory.new_segment_meta(self.directory().get_path().unwrap(), SegmentId::generate_random(), 0);
+        let segment_meta = self.inventory.new_segment_meta(
+            self.directory().get_path().unwrap(),
+            SegmentId::generate_random(),
+            0,
+        );
         self.segment(segment_meta)
     }
 }
@@ -166,7 +210,11 @@ impl Index {
     }
 
     pub fn searchable_segments(&self) -> crate::Result<Vec<Segment>> {
-        Ok(self.searchable_segment_metas()?.into_iter().map(|segment_meta| self.segment(segment_meta)).collect())
+        Ok(self
+            .searchable_segment_metas()?
+            .into_iter()
+            .map(|segment_meta| self.segment(segment_meta))
+            .collect())
     }
 
     /// Retrieve the current Index's `SegmentMeta` list by reading the `meta.json` file (starting from the last commit).
@@ -174,8 +222,13 @@ impl Index {
         Ok(self.load_metas()?.segments)
     }
 
+    #[allow(dead_code)]
     pub fn searchable_segment_ids(&self) -> crate::Result<Vec<SegmentId>> {
-        Ok(self.searchable_segment_metas()?.iter().map(SegmentMeta::id).collect())
+        Ok(self
+            .searchable_segment_metas()?
+            .iter()
+            .map(SegmentMeta::id)
+            .collect())
     }
 
     /// List all segment metas, which may be in the process of being built or merged.
@@ -199,15 +252,21 @@ impl Index {
     }
 
     /// Returns the set of corrupted files
+    #[allow(dead_code)]
     pub fn validate_checksum(&self) -> crate::Result<HashSet<PathBuf>> {
         // List all files in the managed directory
         let managed_files = self.directory.list_managed_files();
 
         // Get all searchable segment files and collect them into a HashSet
-        let active_segments_files: HashSet<PathBuf> = self.searchable_segment_metas()?.iter().flat_map(|segment_meta| segment_meta.list_files()).collect();
+        let active_segments_files: HashSet<PathBuf> = self
+            .searchable_segment_metas()?
+            .iter()
+            .flat_map(|segment_meta| segment_meta.list_files())
+            .collect();
 
         // Find files that exist in both managed files and segments
-        let active_existing_files: HashSet<&PathBuf> = active_segments_files.intersection(&managed_files).collect();
+        let active_existing_files: HashSet<&PathBuf> =
+            active_segments_files.intersection(&managed_files).collect();
 
         let mut damaged_files = HashSet::new();
         for path in active_existing_files {
@@ -233,10 +292,16 @@ impl Index {
         // Loading index settings from disk file.
         let index_settings = IndexSettings::load(&directory.get_path().unwrap())?;
 
-        Ok(Index { directory, index_settings, executor: Arc::new(Executor::single_thread()), inventory })
+        Ok(Index {
+            directory,
+            index_settings,
+            executor: Arc::new(Executor::single_thread()),
+            inventory,
+        })
     }
 
     /// load [`IndexReader`]
+    #[allow(dead_code)]
     pub fn reader(&self) -> crate::Result<IndexReader> {
         self.reader_builder().try_into()
     }
@@ -269,11 +334,15 @@ impl fmt::Debug for Index {
 #[cfg(test)]
 mod tests {
     use std::{path::Path, time::Instant};
+    use tempfile::TempDir;
 
     use log::info;
 
     use crate::{
-        core::{ElementType, IndexWeightType, InvertedIndexConfig, SparseRowContent, SparseVector, StorageType},
+        core::{
+            ElementType, IndexWeightType, InvertedIndexConfig, SparseRowContent, SparseVector,
+            StorageType,
+        },
         index::IndexSettings,
         indexer::LogMergePolicy,
     };
@@ -282,7 +351,11 @@ mod tests {
 
     use rand::Rng;
 
-    fn generate_random_vectors(len: usize, dim_range: u32, value_range: f32) -> (Vec<u32>, Vec<f32>) {
+    fn generate_random_vectors(
+        len: usize,
+        dim_range: u32,
+        value_range: f32,
+    ) -> (Vec<u32>, Vec<f32>) {
         let mut rng = rand::thread_rng();
 
         let random_dims: Vec<u32> = (0..len).map(|_| rng.gen_range(0..dim_range)).collect();
@@ -295,9 +368,14 @@ mod tests {
         (base * rows..base * rows + rows).map(|i| {
             // max_dim 1024 维
             let indices = (0..384).map(|j| (i + j) % 2048).collect();
-            let values = (0..384).map(|j| 0.1 + ((i + j) as f32 * 0.001 / 16.0) as f32).collect();
+            let values = (0..384)
+                .map(|j| 0.1 + ((i + j) as f32 * 0.001 / 16.0) as f32)
+                .collect();
 
-            SparseRowContent { row_id: i, sparse_vector: SparseVector { indices, values } }
+            SparseRowContent {
+                row_id: i,
+                sparse_vector: SparseVector { indices, values },
+            }
         })
     }
 
@@ -314,8 +392,8 @@ mod tests {
     // #[test]
     // pub fn test_create_index() {
     //     get_logger().init();
-    //     // let dir = TempDir::new().expect("error create temp dir");
-    //     let index_directory = Path::new("/home/mochix/test/sparse_index_files/temp");
+    //     let dir = TempDir::new().expect("error create temp dir");
+    //     // let index_directory = Path::new("/home/libaoy/test/sparse-index/tmp");
     //     let index_settings = IndexSettings {
     //         inverted_index_config: InvertedIndexConfig {
     //             storage_type: StorageType::CompressedMmap,
@@ -324,8 +402,11 @@ mod tests {
     //             element_type: ElementType::SIMPLE,
     //         },
     //     };
-    //     let index = Index::create_in_dir(index_directory, index_settings).expect("error create index in dir");
-    //     let mut index_writer = index.writer(1024 * 1024 * 128).expect("error create index writer");
+    //     let index = Index::create_in_dir(index_directory, index_settings)
+    //         .expect("error create index in dir");
+    //     let mut index_writer = index
+    //         .writer(1024 * 1024 * 128)
+    //         .expect("error create index writer");
 
     //     let log_merge_policy = LogMergePolicy::default();
     //     // log_merge_policy.set_max_docs_before_merge(5);
@@ -338,16 +419,26 @@ mod tests {
     //             let res = index_writer.add_document(row);
     //         }
     //         let commit_res = index_writer.commit();
-    //         info!("[BASE-{}] commit res opstamp is: {:?}", base, commit_res.unwrap());
+    //         info!(
+    //             "[BASE-{}] commit res opstamp is: {:?}",
+    //             base,
+    //             commit_res.unwrap()
+    //         );
     //     }
 
     //     let res = index_writer.wait_merging_threads();
     //     let time_end = Instant::now();
-    //     info!("release merging threads is {}, duration is {}s", res.is_ok(), time_end.duration_since(time_begin).as_secs());
+    //     info!(
+    //         "release merging threads is {}, duration is {}s",
+    //         res.is_ok(),
+    //         time_end.duration_since(time_begin).as_secs()
+    //     );
 
     //     let searcher = index.reader().expect("error index reader").searcher();
     //     for row in mock_row_content(5, 100) {
-    //         let res = searcher.search(&row.sparse_vector, &None, 4).expect("error search");
+    //         let res = searcher
+    //             .search(&row.sparse_vector, &None, 4)
+    //             .expect("error search");
     //         info!("RES: {:?}", res);
     //     }
     // }

@@ -5,6 +5,8 @@ pub trait InvertedIndexRamAccess: Sized + Debug {
     fn metrics(&self) -> InvertedIndexMetrics;
     fn element_type(&self) -> ElementType;
     fn size(&self) -> usize;
+
+    #[allow(dead_code)]
     fn empty(&self) -> bool {
         self.size() == 0
     }

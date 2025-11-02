@@ -1,4 +1,3 @@
-use std::convert::TryInto;
 use std::io;
 use std::ops::{Range, RangeInclusive};
 
@@ -16,11 +15,19 @@ impl Default for BitPacker {
 }
 impl BitPacker {
     pub fn new() -> BitPacker {
-        BitPacker { mini_buffer: 0u64, mini_buffer_written: 0 }
+        BitPacker {
+            mini_buffer: 0u64,
+            mini_buffer_written: 0,
+        }
     }
 
     #[inline]
-    pub fn write<TWrite: io::Write + ?Sized>(&mut self, val: u64, num_bits: u8, output: &mut TWrite) -> io::Result<()> {
+    pub fn write<TWrite: io::Write + ?Sized>(
+        &mut self,
+        val: u64,
+        num_bits: u8,
+        output: &mut TWrite,
+    ) -> io::Result<()> {
         let num_bits = num_bits as usize;
         if self.mini_buffer_written + num_bits > 64 {
             self.mini_buffer |= val.wrapping_shl(self.mini_buffer_written as u32);
@@ -70,8 +77,15 @@ impl BitUnpacker {
     /// [57..63] are forbidden.
     pub fn new(num_bits: u8) -> BitUnpacker {
         assert!(num_bits <= 7 * 8 || num_bits == 64);
-        let mask: u64 = if num_bits == 64 { !0u64 } else { (1u64 << num_bits) - 1u64 };
-        BitUnpacker { num_bits: u32::from(num_bits), mask }
+        let mask: u64 = if num_bits == 64 {
+            !0u64
+        } else {
+            (1u64 << num_bits) - 1u64
+        };
+        BitUnpacker {
+            num_bits: u32::from(num_bits),
+            mask,
+        }
     }
 
     pub fn bit_width(&self) -> u8 {
@@ -115,13 +129,19 @@ impl BitUnpacker {
     //
     // This methods panics if `num_bits` is > 32.
     fn get_batch_u32s(&self, start_idx: u32, data: &[u8], output: &mut [u32]) {
-        assert!(self.bit_width() <= 32, "Bitwidth must be <= 32 to use this method.");
+        assert!(
+            self.bit_width() <= 32,
+            "Bitwidth must be <= 32 to use this method."
+        );
 
         let end_idx = start_idx + output.len() as u32;
 
         let end_bit_read = end_idx * self.num_bits;
         let end_byte_read = (end_bit_read + 7) / 8;
-        assert!(end_byte_read as usize <= data.len(), "Requested index is out of bounds.");
+        assert!(
+            end_byte_read as usize <= data.len(),
+            "Requested index is out of bounds."
+        );
 
         // Simple slow implementation of get_batch_u32s, to deal with our ramps.
         let get_batch_ramp = |start_idx: u32, output: &mut [u32]| {
@@ -159,7 +179,11 @@ impl BitUnpacker {
         let mut offset = (highway_start * self.num_bits) as usize / 8;
         let mut output_cursor = (highway_start - start_idx) as usize;
         for _ in 0..num_blocks {
-            offset += BitPacker1x.decompress(&data[offset..], &mut output[output_cursor..], self.num_bits as u8);
+            offset += BitPacker1x.decompress(
+                &data[offset..],
+                &mut output[output_cursor..],
+                self.num_bits as u8,
+            );
             output_cursor += 32;
         }
 
@@ -168,7 +192,13 @@ impl BitUnpacker {
         get_batch_ramp(highway_end, &mut output[output_cursor..]);
     }
 
-    pub fn get_ids_for_value_range(&self, range: RangeInclusive<u64>, id_range: Range<u32>, data: &[u8], positions: &mut Vec<u32>) {
+    pub fn get_ids_for_value_range(
+        &self,
+        range: RangeInclusive<u64>,
+        id_range: Range<u32>,
+        data: &[u8],
+        positions: &mut Vec<u32>,
+    ) {
         if self.bit_width() > 32 {
             self.get_ids_for_value_range_slow(range, id_range, data, positions)
         } else {
@@ -181,7 +211,13 @@ impl BitUnpacker {
         }
     }
 
-    fn get_ids_for_value_range_slow(&self, range: RangeInclusive<u64>, id_range: Range<u32>, data: &[u8], positions: &mut Vec<u32>) {
+    fn get_ids_for_value_range_slow(
+        &self,
+        range: RangeInclusive<u64>,
+        id_range: Range<u32>,
+        data: &[u8],
+        positions: &mut Vec<u32>,
+    ) {
         positions.clear();
         for i in id_range {
             // If we cared we could make this branchless, but the slow implementation should rarely
@@ -193,7 +229,13 @@ impl BitUnpacker {
         }
     }
 
-    fn get_ids_for_value_range_fast(&self, value_range: RangeInclusive<u32>, id_range: Range<u32>, data: &[u8], positions: &mut Vec<u32>) {
+    fn get_ids_for_value_range_fast(
+        &self,
+        value_range: RangeInclusive<u32>,
+        id_range: Range<u32>,
+        data: &[u8],
+        positions: &mut Vec<u32>,
+    ) {
         positions.resize(id_range.len(), 0u32);
         self.get_batch_u32s(id_range.start, data, positions);
         crate::filter_vec::filter_vec_in_place(value_range, id_range.start, positions)
@@ -208,7 +250,9 @@ mod test {
         let mut data = Vec::new();
         let mut bitpacker = BitPacker::new();
         let max_val: u64 = (1u64 << num_bits as u64) - 1u64;
-        let vals: Vec<u64> = (0u64..len as u64).map(|i| if max_val == 0 { 0 } else { i % max_val }).collect();
+        let vals: Vec<u64> = (0u64..len as u64)
+            .map(|i| if max_val == 0 { 0 } else { i % max_val })
+            .collect();
         for &val in &vals {
             bitpacker.write(val, num_bits, &mut data).unwrap();
         }
@@ -242,7 +286,11 @@ mod test {
 
     fn vals_strategy() -> impl Strategy<Value = (u8, Vec<u64>)> {
         (num_bits_strategy(), 0usize..100usize).prop_flat_map(|(num_bits, len)| {
-            let max_val = if num_bits == 64 { u64::MAX } else { (1u64 << num_bits as u32) - 1 };
+            let max_val = if num_bits == 64 {
+                u64::MAX
+            } else {
+                (1u64 << num_bits as u32) - 1
+            };
             let vals = proptest::collection::vec(0..=max_val, len);
             vals.prop_map(move |vals| (num_bits, vals))
         })
@@ -257,7 +305,11 @@ mod test {
         bitpacker.flush(&mut buffer).unwrap();
         assert_eq!(buffer.len(), (vals.len() * num_bits as usize + 7) / 8);
         let bitunpacker = BitUnpacker::new(num_bits);
-        let max_val = if num_bits == 64 { u64::MAX } else { (1u64 << num_bits) - 1 };
+        let max_val = if num_bits == 64 {
+            u64::MAX
+        } else {
+            (1u64 << num_bits) - 1
+        };
         for (i, val) in vals.iter().copied().enumerate() {
             assert!(val <= max_val);
             assert_eq!(bitunpacker.get(i as u32, &buffer), val);

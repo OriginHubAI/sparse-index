@@ -1,7 +1,10 @@
 use enum_dispatch::enum_dispatch;
 use log::error;
 
-use crate::core::{CompressedPostingListIterator, ElementRead, GenericElement, PostingListIter, PostingListIterator, QuantizedWeight, SparseBitmap, TopK};
+use crate::core::{
+    CompressedPostingListIterator, ElementRead, GenericElement, PostingListIter,
+    PostingListIterator, QuantizedWeight, SparseBitmap, TopK,
+};
 use crate::ffi::ScoredPointOffset;
 use crate::RowId;
 use std::any::TypeId;
@@ -34,7 +37,7 @@ impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIteratorWrapper<'a
                     }
                     let score: f32 = OW::to_f32(generic_element.weight()) * query_dim_weight;
                     let offset: usize = (generic_element.row_id() - batch_start_row_id) as usize;
-                    batch_scores[offset] = score;
+                    batch_scores[offset] += score;
                 });
             },
             PostingListIteratorWrapper::CompressedPostingListIterator(e) => {
@@ -46,7 +49,7 @@ impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIteratorWrapper<'a
                     }
                     let score: f32 = OW::to_f32(generic_element.weight()) * query_dim_weight;
                     let offset: usize = (generic_element.row_id() - batch_start_row_id) as usize;
-                    batch_scores[offset] = score;
+                    batch_scores[offset] += score;
                 });
             },
         }

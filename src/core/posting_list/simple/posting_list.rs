@@ -1,6 +1,9 @@
 use std::mem::size_of;
 
-use crate::core::{ElementRead, ElementType, ElementWrite, ExtendedElement, GenericElement, QuantizedWeight, SimpleElement, DEFAULT_MAX_NEXT_WEIGHT};
+use crate::core::{
+    ElementRead, ElementType, ElementWrite, ExtendedElement, GenericElement, QuantizedWeight,
+    SimpleElement, DEFAULT_MAX_NEXT_WEIGHT,
+};
 use crate::RowId;
 use log::{debug, error};
 
@@ -24,7 +27,10 @@ impl<OW: QuantizedWeight> Default for PostingList<OW> {
 
 impl<OW: QuantizedWeight> PostingList<OW> {
     pub fn new(element_type: ElementType) -> Self {
-        Self { elements: vec![], element_type }
+        Self {
+            elements: vec![],
+            element_type,
+        }
     }
 }
 
@@ -121,7 +127,9 @@ impl<OW: QuantizedWeight> PostingList<OW> {
 
         // binary search to insert or update. (performance is worser than sequential upsert)
         debug!("Inserting an element with a smaller row_id than the last element. This may impact performance.");
-        let search_result = self.elements.binary_search_by_key(&element.row_id(), |e| e.row_id());
+        let search_result = self
+            .elements
+            .binary_search_by_key(&element.row_id(), |e| e.row_id());
         match search_result {
             Ok(found_idx) => {
                 let found_element: &mut GenericElement<OW> = &mut self.elements[found_idx];
@@ -183,27 +191,42 @@ mod tests {
 
     use rand::{seq::SliceRandom, thread_rng};
 
-    use super::super::test::{build_simple_posting, expect_posting_with_extended_elements, expect_posting_with_simple_elements, generate_random_int, generate_raw_elements};
+    use super::super::test::{
+        build_simple_posting, expect_posting_with_extended_elements,
+        expect_posting_with_simple_elements, generate_random_int, generate_raw_elements,
+    };
     use crate::{
-        core::{ElementType, ExtendedElement, GenericElement, PostingListBuilder, QuantizedWeight, SimpleElement, WeightType, DEFAULT_MAX_NEXT_WEIGHT},
+        core::{
+            ElementType, ExtendedElement, GenericElement, PostingListBuilder, QuantizedWeight,
+            SimpleElement, WeightType, DEFAULT_MAX_NEXT_WEIGHT,
+        },
         RowId,
     };
 
     use super::PostingList;
 
     // TODO Should be unit test, not integration test.
-    fn inner_test_posting_delete<OW: QuantizedWeight, TW: QuantizedWeight>(element_type: ElementType, elements_count: usize, delete_with_propagate: bool) {
-        let use_quantized = OW::weight_type() != TW::weight_type() && TW::weight_type() == WeightType::WeightU8;
+    fn inner_test_posting_delete<OW: QuantizedWeight, TW: QuantizedWeight>(
+        element_type: ElementType,
+        elements_count: usize,
+        delete_with_propagate: bool,
+    ) {
+        let use_quantized =
+            OW::weight_type() != TW::weight_type() && TW::weight_type() == WeightType::WeightU8;
 
         // Use [`PostingBuilder`] to build a random Posting.
-        let (mut output_posting, output_param, mut raw_elements, _) = build_simple_posting::<OW, TW>(element_type, elements_count, 1, true);
+        let (mut output_posting, output_param, mut raw_elements, _) =
+            build_simple_posting::<OW, TW>(element_type, elements_count, 1, true);
 
         // Check the posting is expected.
         let (expected_posting, expected_param) = match element_type {
-            ElementType::SIMPLE => expect_posting_with_simple_elements::<OW, TW>(raw_elements.clone()),
+            ElementType::SIMPLE => {
+                expect_posting_with_simple_elements::<OW, TW>(raw_elements.clone())
+            }
             ElementType::EXTENDED => {
                 // We need propagate `max_next_weight`, so we have to use PostingListBuilder.
-                let mut builder = PostingListBuilder::<OW, TW>::new(element_type, false).expect("msg");
+                let mut builder =
+                    PostingListBuilder::<OW, TW>::new(element_type, false).expect("msg");
                 for (row_id, weight) in raw_elements.iter() {
                     builder.add(*row_id, *weight);
                 }
@@ -215,7 +238,10 @@ mod tests {
         assert_eq!(output_posting.len(), elements_count);
 
         // Generate a group of row_ids which need to be deleted.
-        let row_ids_del_set = (0..elements_count / 2).into_iter().map(|_| generate_random_int(1, elements_count as u32)).collect::<HashSet<u32>>();
+        let row_ids_del_set = (0..elements_count / 2)
+            .into_iter()
+            .map(|_| generate_random_int(1, elements_count as u32))
+            .collect::<HashSet<u32>>();
         let row_ids_del = row_ids_del_set.clone().into_iter().collect::<Vec<u32>>();
 
         // Remove these row_ids from posting.
@@ -238,7 +264,8 @@ mod tests {
         // Remove these row_ids from elements.
         match element_type {
             ElementType::SIMPLE => {
-                let (expected_posting_del, expected_param_del) = expect_posting_with_simple_elements::<OW, TW>(raw_elements.clone());
+                let (expected_posting_del, expected_param_del) =
+                    expect_posting_with_simple_elements::<OW, TW>(raw_elements.clone());
                 match use_quantized {
                     true => {
                         if output_param == expected_param_del {
@@ -254,7 +281,8 @@ mod tests {
             }
             ElementType::EXTENDED => {
                 // We need propagate `max_next_weight`, so we have to use PostingListBuilder.
-                let mut builder = PostingListBuilder::<OW, TW>::new(element_type, false).expect("msg");
+                let mut builder =
+                    PostingListBuilder::<OW, TW>::new(element_type, false).expect("msg");
                 for (row_id, weight) in raw_elements {
                     builder.add(row_id, weight);
                 }
@@ -284,7 +312,11 @@ mod tests {
         sequential: bool,
         row_id_start: RowId,
         propagate: bool,
-    ) -> (PostingList<W>, Option<Vec<(u32, f32)>>, Option<Vec<(u32, f32, f32)>>) {
+    ) -> (
+        PostingList<W>,
+        Option<Vec<(u32, f32)>>,
+        Option<Vec<(u32, f32, f32)>>,
+    ) {
         let elements = generate_raw_elements(count, row_id_start, sequential);
         match element_type {
             ElementType::SIMPLE => {
@@ -292,11 +324,17 @@ mod tests {
                     .clone()
                     .into_iter()
                     .map(|(row_id, weight)| {
-                        let simple_element = SimpleElement::<W> { row_id, weight: W::from_f32(weight) };
+                        let simple_element = SimpleElement::<W> {
+                            row_id,
+                            weight: W::from_f32(weight),
+                        };
                         simple_element.into()
                     })
                     .collect::<Vec<GenericElement<W>>>();
-                let posting = PostingList { elements: generic_elements, element_type };
+                let posting = PostingList {
+                    elements: generic_elements,
+                    element_type,
+                };
                 (posting, Some(elements), None)
             }
             ElementType::EXTENDED => {
@@ -318,26 +356,45 @@ mod tests {
                     .clone()
                     .into_iter()
                     .map(|(row_id, weight, max_next_weight)| {
-                        let extended_element = ExtendedElement::<W> { row_id, weight: W::from_f32(weight), max_next_weight: W::from_f32(max_next_weight) };
+                        let extended_element = ExtendedElement::<W> {
+                            row_id,
+                            weight: W::from_f32(weight),
+                            max_next_weight: W::from_f32(max_next_weight),
+                        };
                         extended_element.into()
                     })
                     .collect::<Vec<GenericElement<W>>>();
 
-                let posting = PostingList { elements: generic_elements, element_type };
+                let posting = PostingList {
+                    elements: generic_elements,
+                    element_type,
+                };
                 (posting, None, Some(elements_extend))
             }
         }
     }
 
-    fn inner_test_posting_delete2<W: QuantizedWeight>(element_type: ElementType, count: usize, sequential: bool, delete_with_propagate: bool) {
+    fn inner_test_posting_delete2<W: QuantizedWeight>(
+        element_type: ElementType,
+        count: usize,
+        sequential: bool,
+        delete_with_propagate: bool,
+    ) {
         let row_id_start = generate_random_int(0, 10000);
 
-        let (mut posting, mut simple_elements, mut extended_elements) = mock_generic_elements::<W>(element_type, count, sequential, row_id_start, true);
+        let (mut posting, mut simple_elements, mut extended_elements) =
+            mock_generic_elements::<W>(element_type, count, sequential, row_id_start, true);
         match element_type {
             ElementType::SIMPLE => {
                 assert!(simple_elements.is_some());
                 let simple_elements = simple_elements.unwrap();
-                let need_deletes = simple_elements.choose_multiple(&mut thread_rng(), generate_random_int(0, count as u32) as usize).cloned().collect::<Vec<_>>();
+                let need_deletes = simple_elements
+                    .choose_multiple(
+                        &mut thread_rng(),
+                        generate_random_int(0, count as u32) as usize,
+                    )
+                    .cloned()
+                    .collect::<Vec<_>>();
                 for (row_id, _) in need_deletes.clone().into_iter() {
                     let del_status = match delete_with_propagate {
                         true => posting.delete_with_propagate(row_id),
@@ -352,7 +409,10 @@ mod tests {
                 let remains_generic = remains
                     .into_iter()
                     .map(|(row_id, weight)| {
-                        let simple_element = SimpleElement::<W> { row_id, weight: W::from_f32(weight) };
+                        let simple_element = SimpleElement::<W> {
+                            row_id,
+                            weight: W::from_f32(weight),
+                        };
                         simple_element.into()
                     })
                     .collect::<Vec<GenericElement<W>>>();
@@ -362,7 +422,13 @@ mod tests {
             ElementType::EXTENDED => {
                 assert!(extended_elements.is_some());
                 let mut extended_elements = extended_elements.unwrap();
-                let need_deletes = extended_elements.choose_multiple(&mut thread_rng(), generate_random_int(0, count as u32) as usize).cloned().collect::<Vec<_>>();
+                let need_deletes = extended_elements
+                    .choose_multiple(
+                        &mut thread_rng(),
+                        generate_random_int(0, count as u32) as usize,
+                    )
+                    .cloned()
+                    .collect::<Vec<_>>();
                 for (row_id, _, _) in need_deletes.clone().into_iter() {
                     let del_status = match delete_with_propagate {
                         true => posting.delete_with_propagate(row_id),
@@ -376,7 +442,11 @@ mod tests {
                 let remains_generic = remains
                     .into_iter()
                     .map(|(row_id, weight, max_next_weight)| {
-                        let extended_element = ExtendedElement::<W> { row_id, weight: W::from_f32(weight), max_next_weight: W::from_f32(max_next_weight) };
+                        let extended_element = ExtendedElement::<W> {
+                            row_id,
+                            weight: W::from_f32(weight),
+                            max_next_weight: W::from_f32(max_next_weight),
+                        };
                         extended_element.into()
                     })
                     .collect::<Vec<GenericElement<W>>>();
@@ -415,24 +485,82 @@ mod tests {
         let m = DEFAULT_MAX_NEXT_WEIGHT;
 
         // Sequence insert
-        assert_eq!(posting.upsert(ExtendedElement::new(2, 40.0).into()), (0, true));
-        assert_eq!(posting.upsert(ExtendedElement::new(3, 30.0123456).into()), (1, true));
-        assert_eq!(posting.upsert(ExtendedElement::new(4, 50.0).into()), (2, true));
-        assert_eq!(posting.upsert(ExtendedElement::new(5, 20.0).into()), (3, true));
-        assert_eq!(posting.upsert(ExtendedElement::new(7, 50.0).into()), (4, true));
-        assert_eq!(posting.upsert(ExtendedElement::new(9, 10.0).into()), (5, true));
-        assert_eq!(posting, expect_posting_with_extended_elements::<OW, OW>(vec![(2, 40.0, m), (3, 30.0123456, m), (4, 50.0, m), (5, 20.0, m), (7, 50.0, m), (9, 10.0, m)]).0);
+        assert_eq!(
+            posting.upsert(ExtendedElement::new(2, 40.0).into()),
+            (0, true)
+        );
+        assert_eq!(
+            posting.upsert(ExtendedElement::new(3, 30.0123456).into()),
+            (1, true)
+        );
+        assert_eq!(
+            posting.upsert(ExtendedElement::new(4, 50.0).into()),
+            (2, true)
+        );
+        assert_eq!(
+            posting.upsert(ExtendedElement::new(5, 20.0).into()),
+            (3, true)
+        );
+        assert_eq!(
+            posting.upsert(ExtendedElement::new(7, 50.0).into()),
+            (4, true)
+        );
+        assert_eq!(
+            posting.upsert(ExtendedElement::new(9, 10.0).into()),
+            (5, true)
+        );
+        assert_eq!(
+            posting,
+            expect_posting_with_extended_elements::<OW, OW>(vec![
+                (2, 40.0, m),
+                (3, 30.0123456, m),
+                (4, 50.0, m),
+                (5, 20.0, m),
+                (7, 50.0, m),
+                (9, 10.0, m)
+            ])
+            .0
+        );
 
         // Update existing element
-        assert_eq!(posting.upsert(ExtendedElement::new(2, 45.0).into()), (0, false));
-        assert_eq!(posting.upsert(ExtendedElement::new(5, 25.0).into()), (3, false));
-        assert_eq!(posting.upsert(ExtendedElement::new(7, 55.0).into()), (4, false));
-        assert_eq!(posting.upsert(ExtendedElement::new(9, 15.0).into()), (5, false));
-        assert_eq!(posting, expect_posting_with_extended_elements::<OW, OW>(vec![(2, 45.0, m), (3, 30.0123456, m), (4, 50.0, m), (5, 25.0, m), (7, 55.0, m), (9, 15.0, m)]).0);
+        assert_eq!(
+            posting.upsert(ExtendedElement::new(2, 45.0).into()),
+            (0, false)
+        );
+        assert_eq!(
+            posting.upsert(ExtendedElement::new(5, 25.0).into()),
+            (3, false)
+        );
+        assert_eq!(
+            posting.upsert(ExtendedElement::new(7, 55.0).into()),
+            (4, false)
+        );
+        assert_eq!(
+            posting.upsert(ExtendedElement::new(9, 15.0).into()),
+            (5, false)
+        );
+        assert_eq!(
+            posting,
+            expect_posting_with_extended_elements::<OW, OW>(vec![
+                (2, 45.0, m),
+                (3, 30.0123456, m),
+                (4, 50.0, m),
+                (5, 25.0, m),
+                (7, 55.0, m),
+                (9, 15.0, m)
+            ])
+            .0
+        );
 
         // Unordered insert
-        assert_eq!(posting.upsert(ExtendedElement::new(1, 20.0).into()), (0, true));
-        assert_eq!(posting.upsert(ExtendedElement::new(6, 35.0).into()), (5, true));
+        assert_eq!(
+            posting.upsert(ExtendedElement::new(1, 20.0).into()),
+            (0, true)
+        );
+        assert_eq!(
+            posting.upsert(ExtendedElement::new(6, 35.0).into()),
+            (5, true)
+        );
         assert_eq!(
             posting,
             expect_posting_with_extended_elements::<OW, OW>(vec![
@@ -461,30 +589,82 @@ mod tests {
         let m = DEFAULT_MAX_NEXT_WEIGHT;
 
         // Sequence insert
-        assert_eq!(posting.upsert_with_propagate(ExtendedElement::new(2, 40.0).into()), true);
-        assert_eq!(posting.upsert_with_propagate(ExtendedElement::new(3, 30.0).into()), true);
-        assert_eq!(posting.upsert_with_propagate(ExtendedElement::new(4, 50.0).into()), true);
-        assert_eq!(posting.upsert_with_propagate(ExtendedElement::new(5, 20.0).into()), true);
-        assert_eq!(posting.upsert_with_propagate(ExtendedElement::new(7, 50.0).into()), true);
-        assert_eq!(posting.upsert_with_propagate(ExtendedElement::new(9, 10.0).into()), true);
+        assert_eq!(
+            posting.upsert_with_propagate(ExtendedElement::new(2, 40.0).into()),
+            true
+        );
+        assert_eq!(
+            posting.upsert_with_propagate(ExtendedElement::new(3, 30.0).into()),
+            true
+        );
+        assert_eq!(
+            posting.upsert_with_propagate(ExtendedElement::new(4, 50.0).into()),
+            true
+        );
+        assert_eq!(
+            posting.upsert_with_propagate(ExtendedElement::new(5, 20.0).into()),
+            true
+        );
+        assert_eq!(
+            posting.upsert_with_propagate(ExtendedElement::new(7, 50.0).into()),
+            true
+        );
+        assert_eq!(
+            posting.upsert_with_propagate(ExtendedElement::new(9, 10.0).into()),
+            true
+        );
         assert_eq!(
             posting,
-            expect_posting_with_extended_elements::<OW, OW>(vec![(2, 40.0, 50.0), (3, 30.0, 50.0), (4, 50.0, 50.0), (5, 20.0, 50.0), (7, 50.0, 10.0), (9, 10.0, m)]).0
+            expect_posting_with_extended_elements::<OW, OW>(vec![
+                (2, 40.0, 50.0),
+                (3, 30.0, 50.0),
+                (4, 50.0, 50.0),
+                (5, 20.0, 50.0),
+                (7, 50.0, 10.0),
+                (9, 10.0, m)
+            ])
+            .0
         );
 
         // Update existing element
-        assert_eq!(posting.upsert_with_propagate(ExtendedElement::new(2, 45.0).into()), false);
-        assert_eq!(posting.upsert_with_propagate(ExtendedElement::new(5, 25.0).into()), false);
-        assert_eq!(posting.upsert_with_propagate(ExtendedElement::new(7, 55.0).into()), false);
-        assert_eq!(posting.upsert_with_propagate(ExtendedElement::new(9, 15.0).into()), false);
+        assert_eq!(
+            posting.upsert_with_propagate(ExtendedElement::new(2, 45.0).into()),
+            false
+        );
+        assert_eq!(
+            posting.upsert_with_propagate(ExtendedElement::new(5, 25.0).into()),
+            false
+        );
+        assert_eq!(
+            posting.upsert_with_propagate(ExtendedElement::new(7, 55.0).into()),
+            false
+        );
+        assert_eq!(
+            posting.upsert_with_propagate(ExtendedElement::new(9, 15.0).into()),
+            false
+        );
         assert_eq!(
             posting,
-            expect_posting_with_extended_elements::<OW, OW>(vec![(2, 45.0, 55.0), (3, 30.0, 55.0), (4, 50.0, 55.0), (5, 25.0, 55.0), (7, 55.0, 15.0), (9, 15.0, m)]).0
+            expect_posting_with_extended_elements::<OW, OW>(vec![
+                (2, 45.0, 55.0),
+                (3, 30.0, 55.0),
+                (4, 50.0, 55.0),
+                (5, 25.0, 55.0),
+                (7, 55.0, 15.0),
+                (9, 15.0, m)
+            ])
+            .0
         );
 
         // Unordered insert
-        assert_eq!(posting.upsert_with_propagate(ExtendedElement::new(1, 20.0).into()), true);
-        assert_eq!(posting.upsert_with_propagate(ExtendedElement::new(6, 80.0).into()), true);
+        assert_eq!(
+            posting.upsert_with_propagate(ExtendedElement::new(1, 20.0).into()),
+            true
+        );
+        assert_eq!(
+            posting.upsert_with_propagate(ExtendedElement::new(6, 80.0).into()),
+            true
+        );
         assert_eq!(
             posting,
             expect_posting_with_extended_elements::<OW, OW>(vec![

@@ -15,9 +15,14 @@ use memmap2::Mmap;
 use serde::{Deserialize, Serialize};
 use tempfile::TempDir;
 
-use crate::directory::error::{DeleteError, LockError, OpenDirectoryError, OpenReadError, OpenWriteError};
+use crate::directory::error::{
+    DeleteError, LockError, OpenDirectoryError, OpenReadError, OpenWriteError,
+};
 use crate::directory::file_watcher::FileWatcher;
-use crate::directory::{AntiCallToken, Directory, DirectoryLock, FileHandle, Lock, OwnedBytes, TerminatingWrite, WatchCallback, WatchHandle, WritePtr};
+use crate::directory::{
+    AntiCallToken, Directory, DirectoryLock, FileHandle, Lock, OwnedBytes, TerminatingWrite,
+    WatchCallback, WatchHandle, WritePtr,
+};
 use crate::META_FILEPATH;
 
 pub type ArcBytes = Arc<dyn Deref<Target = [u8]> + Send + Sync + 'static>;
@@ -41,13 +46,19 @@ fn open_mmap(full_path: &Path) -> Result<Option<Mmap>, OpenReadError> {
         }
     })?;
 
-    let meta_data = file.metadata().map_err(|io_err| OpenReadError::wrap_io_error(io_err, full_path.to_owned()))?;
+    let meta_data = file
+        .metadata()
+        .map_err(|io_err| OpenReadError::wrap_io_error(io_err, full_path.to_owned()))?;
 
     // file exist, but file content is empty.
     if meta_data.len() == 0 {
         return Ok(None);
     }
-    let mmap_opt: Option<memmap2::Mmap> = unsafe { memmap2::Mmap::map(&file).map(Some).map_err(|io_err| OpenReadError::wrap_io_error(io_err, full_path.to_path_buf())) }?;
+    let mmap_opt: Option<memmap2::Mmap> = unsafe {
+        memmap2::Mmap::map(&file)
+            .map(Some)
+            .map_err(|io_err| OpenReadError::wrap_io_error(io_err, full_path.to_path_buf()))
+    }?;
 
     Ok(mmap_opt)
 }
@@ -85,18 +96,29 @@ impl MmapCache {
     }
 
     #[cfg(unix)]
+    #[allow(dead_code)]
     fn set_advice(&mut self, madvice: Advice) {
         self.madvice_opt = Some(madvice);
     }
 
+    #[allow(dead_code)]
     fn get_info(&self) -> CacheInfo {
         let paths: Vec<PathBuf> = self.cache.keys().cloned().collect();
-        CacheInfo { counters: self.counters.clone(), mmapped: paths }
+        CacheInfo {
+            counters: self.counters.clone(),
+            mmapped: paths,
+        }
     }
 
     /// Remove all outdated and can't upgrade weak_reference.
+    #[allow(dead_code)]
     fn remove_weak_ref(&mut self) {
-        let keys_to_remove: Vec<PathBuf> = self.cache.iter().filter(|(_, mmap_weakref)| mmap_weakref.upgrade().is_none()).map(|(key, _)| key.clone()).collect();
+        let keys_to_remove: Vec<PathBuf> = self
+            .cache
+            .iter()
+            .filter(|(_, mmap_weakref)| mmap_weakref.upgrade().is_none())
+            .map(|(key, _)| key.clone())
+            .collect();
         for key in keys_to_remove {
             self.cache.remove(&key);
         }
@@ -160,7 +182,12 @@ struct MmapDirectoryInner {
 
 impl MmapDirectoryInner {
     fn new(root_path: PathBuf, temp_directory: Option<TempDir>) -> MmapDirectoryInner {
-        MmapDirectoryInner { mmap_cache: RwLock::new(MmapCache::new()), _temp_directory: temp_directory, watcher: FileWatcher::new(&root_path.join(*META_FILEPATH)), root_path }
+        MmapDirectoryInner {
+            mmap_cache: RwLock::new(MmapCache::new()),
+            _temp_directory: temp_directory,
+            watcher: FileWatcher::new(&root_path.join(*META_FILEPATH)),
+            root_path,
+        }
     }
 
     fn watch(&self, callback: WatchCallback) -> WatchHandle {
@@ -177,7 +204,9 @@ impl fmt::Debug for MmapDirectory {
 impl MmapDirectory {
     fn new(root_path: PathBuf, temp_directory: Option<TempDir>) -> MmapDirectory {
         let inner = MmapDirectoryInner::new(root_path, temp_directory);
-        MmapDirectory { inner: Arc::new(inner) }
+        MmapDirectory {
+            inner: Arc::new(inner),
+        }
     }
 
     /// Creates a new MmapDirectory in a temporary directory.
@@ -185,15 +214,23 @@ impl MmapDirectory {
     /// This is mostly useful to test the MmapDirectory itself.
     /// For your unit tests, prefer the RamDirectory.
     pub fn create_from_tempdir() -> Result<MmapDirectory, OpenDirectoryError> {
-        let tempdir = TempDir::new().map_err(|io_err| OpenDirectoryError::FailedToCreateTempDir(Arc::new(io_err)))?;
-        Ok(MmapDirectory::new(tempdir.path().to_path_buf(), Some(tempdir)))
+        let tempdir = TempDir::new()
+            .map_err(|io_err| OpenDirectoryError::FailedToCreateTempDir(Arc::new(io_err)))?;
+        Ok(MmapDirectory::new(
+            tempdir.path().to_path_buf(),
+            Some(tempdir),
+        ))
     }
 
     /// Opens a MmapDirectory in a directory, with a given access pattern.
     ///
     /// **This is only supported on unix platforms.**
     #[cfg(unix)]
-    pub fn open_with_madvice(directory_path: impl AsRef<Path>, madvice: Advice) -> Result<MmapDirectory, OpenDirectoryError> {
+    #[allow(dead_code)]
+    pub fn open_with_madvice(
+        directory_path: impl AsRef<Path>,
+        madvice: Advice,
+    ) -> Result<MmapDirectory, OpenDirectoryError> {
         let dir = Self::open_impl_to_avoid_monomorphization(directory_path.as_ref())?;
         dir.inner.mmap_cache.write().unwrap().set_advice(madvice);
         Ok(dir)
@@ -209,9 +246,13 @@ impl MmapDirectory {
 
     // Disable inlining to avoid monomorphization optimization and reduce the binary size.
     #[inline(never)]
-    fn open_impl_to_avoid_monomorphization(directory_path: &Path) -> Result<MmapDirectory, OpenDirectoryError> {
+    fn open_impl_to_avoid_monomorphization(
+        directory_path: &Path,
+    ) -> Result<MmapDirectory, OpenDirectoryError> {
         if !directory_path.exists() {
-            return Err(OpenDirectoryError::DoesNotExist(PathBuf::from(directory_path)));
+            return Err(OpenDirectoryError::DoesNotExist(PathBuf::from(
+                directory_path,
+            )));
         }
         #[allow(clippy::bind_instead_of_map)]
         let canonical_path: PathBuf = directory_path.canonicalize().or_else(|io_err| {
@@ -230,7 +271,9 @@ impl MmapDirectory {
             Err(OpenDirectoryError::wrap_io_error(io_err, directory_path))
         })?;
         if !canonical_path.is_dir() {
-            return Err(OpenDirectoryError::NotADirectory(PathBuf::from(directory_path)));
+            return Err(OpenDirectoryError::NotADirectory(PathBuf::from(
+                directory_path,
+            )));
         }
         Ok(MmapDirectory::new(canonical_path, None))
     }
@@ -246,9 +289,18 @@ impl MmapDirectory {
     ///
     /// The `MmapDirectory` embeds a `MmapDirectory`
     /// to avoid multiplying the `mmap` system calls.
+    #[allow(dead_code)]
     pub fn get_cache_info(&self) -> CacheInfo {
-        self.inner.mmap_cache.write().expect("mmap cache lock is poisoned").remove_weak_ref();
-        self.inner.mmap_cache.read().expect("Mmap cache lock is poisoned.").get_info()
+        self.inner
+            .mmap_cache
+            .write()
+            .expect("mmap cache lock is poisoned")
+            .remove_weak_ref();
+        self.inner
+            .mmap_cache
+            .read()
+            .expect("Mmap cache lock is poisoned.")
+            .get_info()
     }
 }
 
@@ -315,7 +367,12 @@ pub(crate) fn atomic_write(path: &Path, content: &[u8]) -> io::Result<()> {
     // We create the temporary file in the same directory as the target file.
     // Indeed the canonical temp directory and the target file might sit in different
     // filesystem, in which case the atomic write may actually not work.
-    let parent_path = path.parent().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Path {:?} does not have parent directory."))?;
+    let parent_path = path.parent().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Path {:?} does not have parent directory.",
+        )
+    })?;
     let mut tempfile = tempfile::Builder::new().tempfile_in(parent_path)?;
     tempfile.write_all(content)?;
     tempfile.flush()?;
@@ -360,7 +417,10 @@ impl Directory for MmapDirectory {
             if e.kind() == io::ErrorKind::NotFound {
                 DeleteError::FileDoesNotExist(path.to_owned())
             } else {
-                DeleteError::IoError { io_error: Arc::new(e), filepath: path.to_path_buf() }
+                DeleteError::IoError {
+                    io_error: Arc::new(e),
+                    filepath: path.to_path_buf(),
+                }
             }
         })?;
         Ok(())
@@ -368,14 +428,19 @@ impl Directory for MmapDirectory {
 
     fn exists(&self, path: &Path) -> Result<bool, OpenReadError> {
         let full_path = self.resolve_path(path);
-        full_path.try_exists().map_err(|io_err| OpenReadError::wrap_io_error(io_err, path.to_path_buf()))
+        full_path
+            .try_exists()
+            .map_err(|io_err| OpenReadError::wrap_io_error(io_err, path.to_path_buf()))
     }
 
     fn open_write(&self, path: &Path) -> Result<WritePtr, OpenWriteError> {
         debug!("Open Write {:?}", path);
         let full_path = self.resolve_path(path);
 
-        let open_res = OpenOptions::new().write(true).create_new(true).open(full_path);
+        let open_res = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(full_path);
 
         let mut file = open_res.map_err(|io_err| {
             if io_err.kind() == io::ErrorKind::AlreadyExists {
@@ -386,7 +451,8 @@ impl Directory for MmapDirectory {
         })?;
 
         // making sure the file is created.
-        file.flush().map_err(|io_error| OpenWriteError::wrap_io_error(io_error, path.to_path_buf()))?;
+        file.flush()
+            .map_err(|io_error| OpenWriteError::wrap_io_error(io_error, path.to_path_buf()))?;
 
         // Note we actually do not sync the parent directory here.
         //
@@ -405,7 +471,9 @@ impl Directory for MmapDirectory {
         let mut buffer = Vec::new();
         match File::open(full_path) {
             Ok(mut file) => {
-                file.read_to_end(&mut buffer).map_err(|io_error| OpenReadError::wrap_io_error(io_error, path.to_path_buf()))?;
+                file.read_to_end(&mut buffer).map_err(|io_error| {
+                    OpenReadError::wrap_io_error(io_error, path.to_path_buf())
+                })?;
                 Ok(buffer)
             }
             Err(io_error) => {
@@ -440,7 +508,10 @@ impl Directory for MmapDirectory {
             file.try_lock_exclusive().map_err(|_| LockError::LockBusy)?
         }
         // dropping the file handle will release the lock.
-        Ok(DirectoryLock::from(Box::new(ReleaseLockFile { path: lock.filepath.clone(), _file: file })))
+        Ok(DirectoryLock::from(Box::new(ReleaseLockFile {
+            path: lock.filepath.clone(),
+            _file: file,
+        })))
     }
 
     fn watch(&self, watch_callback: WatchCallback) -> crate::Result<WatchHandle> {
@@ -481,7 +552,6 @@ mod tests {
     use common::HasLen;
 
     use super::*;
-    use crate::indexer::LogMergePolicy;
 
     #[test]
     fn test_open_non_existent_path() {
@@ -512,7 +582,9 @@ mod tests {
         // mmaps correctly.
         let mmap_directory = MmapDirectory::create_from_tempdir().unwrap();
         let num_paths = 10;
-        let paths: Vec<PathBuf> = (0..num_paths).map(|i| PathBuf::from(&*format!("file_{}", i))).collect();
+        let paths: Vec<PathBuf> = (0..num_paths)
+            .map(|i| PathBuf::from(&*format!("file_{}", i)))
+            .collect();
         {
             for path in &paths {
                 let mut w = mmap_directory.open_write(path).unwrap();

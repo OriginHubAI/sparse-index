@@ -23,6 +23,7 @@ mod atomic_impl {
             self.0.fetch_add(val, order)
         }
 
+        #[allow(dead_code)]
         pub fn revert(&self, val: u64, order: Ordering) -> u64 {
             self.0.store(val, order);
             val
@@ -82,12 +83,17 @@ impl Stamper {
 
     /// Given a desired count `n`, `stamps` returns an iterator that
     /// will supply `n` number of u64 stamps.
+    #[allow(dead_code)]
     pub fn stamps(&self, n: u64) -> Range<Opstamp> {
         let start = self.0.fetch_add(n, Ordering::SeqCst);
-        Range { start, end: start + n }
+        Range {
+            start,
+            end: start + n,
+        }
     }
 
     /// Reverts the stamper to a given `Opstamp` value and returns it
+    #[allow(dead_code)]
     pub fn revert(&self, to_opstamp: Opstamp) -> Opstamp {
         self.0.revert(to_opstamp, Ordering::SeqCst)
     }

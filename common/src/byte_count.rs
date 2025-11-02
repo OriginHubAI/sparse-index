@@ -19,7 +19,13 @@ impl std::fmt::Display for ByteCount {
     }
 }
 
-const SUFFIX_AND_THRESHOLD: [(&str, u64); 5] = [("KB", 1_000), ("MB", 1_000_000), ("GB", 1_000_000_000), ("TB", 1_000_000_000_000), ("PB", 1_000_000_000_000_000)];
+const SUFFIX_AND_THRESHOLD: [(&str, u64); 5] = [
+    ("KB", 1_000),
+    ("MB", 1_000_000),
+    ("GB", 1_000_000_000),
+    ("TB", 1_000_000_000_000),
+    ("PB", 1_000_000_000_000_000),
+];
 
 impl ByteCount {
     #[inline]
@@ -96,7 +102,13 @@ mod test {
         assert_eq!(ByteCount::from(300u64).human_readable(), "300 B");
         assert_eq!(ByteCount::from(1_000_000u64).human_readable(), "1.00 MB");
         assert_eq!(ByteCount::from(1_500_000u64).human_readable(), "1.50 MB");
-        assert_eq!(ByteCount::from(1_500_000_000u64).human_readable(), "1.50 GB");
-        assert_eq!(ByteCount::from(3_213_000_000_000u64).human_readable(), "3.21 TB");
+        assert_eq!(
+            ByteCount::from(1_500_000_000u64).human_readable(),
+            "1.50 GB"
+        );
+        assert_eq!(
+            ByteCount::from(3_213_000_000_000u64).human_readable(),
+            "3.21 TB"
+        );
     }
 }

@@ -39,11 +39,13 @@ impl SegmentEntry {
     /// Return a reference to the segment entry deleted bitset.
     ///
     /// `DocId` in this bitset are flagged as deleted.
+    #[allow(dead_code)]
     pub fn alive_bitset(&self) -> Option<&BitSet> {
         self.alive_bitset.as_ref()
     }
 
     /// Set the `SegmentMeta` for this segment.
+    #[allow(dead_code)]
     pub fn set_meta(&mut self, segment_meta: SegmentMeta) {
         self.meta = segment_meta;
     }

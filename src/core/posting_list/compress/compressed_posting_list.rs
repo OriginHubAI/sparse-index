@@ -3,7 +3,10 @@ use crate::{
     RowId,
 };
 
-use super::{CompressedBlockType, CompressedPostingListView, ExtendedCompressedPostingBlock, SimpleCompressedPostingBlock};
+use super::{
+    CompressedBlockType, CompressedPostingListView, ExtendedCompressedPostingBlock,
+    SimpleCompressedPostingBlock,
+};
 
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub struct CompressedPostingList<TW>
@@ -55,8 +58,16 @@ where
     pub fn approximately_eq(&self, other: &Self) -> bool {
         use super::CompressedPostingBlock;
 
-        let left = Self { simple_blocks: vec![], extended_blocks: vec![], ..self.clone() };
-        let right = Self { simple_blocks: vec![], extended_blocks: vec![], ..self.clone() };
+        let left = Self {
+            simple_blocks: vec![],
+            extended_blocks: vec![],
+            ..self.clone()
+        };
+        let right = Self {
+            simple_blocks: vec![],
+            extended_blocks: vec![],
+            ..self.clone()
+        };
 
         // compare fields without blocks.
         if left != right {
@@ -68,12 +79,16 @@ where
             CompressedBlockType::Simple => {
                 let cur_blocks: &Vec<SimpleCompressedPostingBlock<TW>> = &self.simple_blocks;
                 let other_blocks: &Vec<SimpleCompressedPostingBlock<TW>> = &other.simple_blocks;
-                cur_blocks.iter().zip(other_blocks).all(|(left, right)| left.approximately_eq(right, self.quantization_params.clone()))
+                cur_blocks.iter().zip(other_blocks).all(|(left, right)| {
+                    left.approximately_eq(right, self.quantization_params.clone())
+                })
             }
             CompressedBlockType::Extended => {
                 let cur_blocks: &Vec<ExtendedCompressedPostingBlock<TW>> = &self.extended_blocks;
                 let other_blocks: &Vec<ExtendedCompressedPostingBlock<TW>> = &other.extended_blocks;
-                cur_blocks.iter().zip(other_blocks).all(|(left, right)| left.approximately_eq(right, self.quantization_params.clone()))
+                cur_blocks.iter().zip(other_blocks).all(|(left, right)| {
+                    left.approximately_eq(right, self.quantization_params.clone())
+                })
             }
         }
     }

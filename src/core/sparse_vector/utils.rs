@@ -6,18 +6,25 @@ use std::hash::Hash;
 use std::ops::Range;
 use validator::{ValidationError, ValidationErrors};
 
+#[allow(dead_code)]
 const VALUE_RANGE: Range<f64> = -100.0..100.0;
 // Realistic sizing based on experiences with SPLADE
+#[allow(dead_code)]
 const MAX_VALUES_PER_VECTOR: usize = 300;
 
 /// Sort two arrays by the first array.
+#[allow(dead_code)]
 pub(super) fn double_sort<T: Ord + Copy, V: Copy>(indices: &mut [T], values: &mut [V]) {
     // Check if the indices are already sorted
     if indices.windows(2).all(|w| w[0] < w[1]) {
         return;
     }
 
-    let mut indexed_values: Vec<(T, V)> = indices.iter().zip(values.iter()).map(|(&i, &v)| (i, v)).collect();
+    let mut indexed_values: Vec<(T, V)> = indices
+        .iter()
+        .zip(values.iter())
+        .map(|(&i, &v)| (i, v))
+        .collect();
 
     // Sort the vector of tuples by indices
     indexed_values.sort_unstable_by_key(|&(i, _)| i);
@@ -29,7 +36,12 @@ pub(super) fn double_sort<T: Ord + Copy, V: Copy>(indices: &mut [T], values: &mu
 }
 
 /// compute dot distance with given two sparse vectors
-pub(super) fn score_vectors<T: Ord + Eq>(self_indices: &[T], self_values: &[DimWeight], other_indices: &[T], other_values: &[DimWeight]) -> Option<ScoreType> {
+pub(super) fn score_vectors<T: Ord + Eq>(
+    self_indices: &[T],
+    self_values: &[DimWeight],
+    other_indices: &[T],
+    other_values: &[DimWeight],
+) -> Option<ScoreType> {
     let mut score = 0.0;
     // track whether there is any overlap
     let mut overlap = false;
@@ -54,11 +66,17 @@ pub(super) fn score_vectors<T: Ord + Eq>(self_indices: &[T], self_values: &[DimW
     }
 }
 
-pub(super) fn validate_sparse_vector_impl<T: Clone + Eq + Hash>(indices: &[T], values: &[DimWeight]) -> Result<(), ValidationErrors> {
+pub(super) fn validate_sparse_vector_impl<T: Clone + Eq + Hash>(
+    indices: &[T],
+    values: &[DimWeight],
+) -> Result<(), ValidationErrors> {
     let mut errors = ValidationErrors::default();
 
     if indices.len() != values.len() {
-        errors.add("values", ValidationError::new("must be the same length as indices"));
+        errors.add(
+            "values",
+            ValidationError::new("must be the same length as indices"),
+        );
     }
     if indices.iter().unique().count() != indices.len() {
         errors.add("indices", ValidationError::new("must be unique"));
@@ -72,6 +90,7 @@ pub(super) fn validate_sparse_vector_impl<T: Clone + Eq + Hash>(indices: &[T], v
 }
 
 /// Generates a random and not empty sparse vector
+#[allow(dead_code)]
 pub fn random_sparse_vector<R: Rng + ?Sized>(rnd_gen: &mut R, max_dim_size: usize) -> SparseVector {
     let size = rnd_gen.gen_range(1..max_dim_size);
     let mut tuples: Vec<(u32, f32)> = vec![];
@@ -90,14 +109,21 @@ pub fn random_sparse_vector<R: Rng + ?Sized>(rnd_gen: &mut R, max_dim_size: usiz
 
     // make sure we have at least one vector
     if tuples.is_empty() {
-        tuples.push((rnd_gen.gen_range(1..max_dim_size) as u32, rnd_gen.gen_range(VALUE_RANGE) as f32));
+        tuples.push((
+            rnd_gen.gen_range(1..max_dim_size) as u32,
+            rnd_gen.gen_range(VALUE_RANGE) as f32,
+        ));
     }
 
     SparseVector::try_from(tuples).unwrap()
 }
 
 /// Generates a sparse vector with all dimensions filled
-pub fn random_full_sparse_vector<R: Rng + ?Sized>(rnd_gen: &mut R, max_size: usize) -> SparseVector {
+#[allow(dead_code)]
+pub fn random_full_sparse_vector<R: Rng + ?Sized>(
+    rnd_gen: &mut R,
+    max_size: usize,
+) -> SparseVector {
     let mut tuples: Vec<(u32, f32)> = Vec::with_capacity(max_size);
 
     for i in 1..=max_size {
@@ -108,7 +134,11 @@ pub fn random_full_sparse_vector<R: Rng + ?Sized>(rnd_gen: &mut R, max_size: usi
 }
 
 /// Generates a sparse vector with only positive values
-pub fn random_positive_sparse_vector<R: Rng + ?Sized>(rnd_gen: &mut R, max_dim_size: usize) -> SparseVector {
+#[allow(dead_code)]
+pub fn random_positive_sparse_vector<R: Rng + ?Sized>(
+    rnd_gen: &mut R,
+    max_dim_size: usize,
+) -> SparseVector {
     let mut vec = random_sparse_vector(rnd_gen, max_dim_size);
     for value in vec.values.iter_mut() {
         *value = value.abs();

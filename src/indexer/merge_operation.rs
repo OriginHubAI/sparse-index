@@ -46,18 +46,29 @@ pub struct MergeOperation {
     inner: TrackedObject<InnerMergeOperation>,
 }
 
+#[allow(dead_code)]
 pub(crate) struct InnerMergeOperation {
     target_opstamp: Opstamp,
     segment_ids: Vec<SegmentId>,
 }
 
 impl MergeOperation {
-    pub(crate) fn new(inventory: &MergeOperationInventory, target_opstamp: Opstamp, segment_ids: Vec<SegmentId>) -> MergeOperation {
-        let inner_merge_operation = InnerMergeOperation { target_opstamp, segment_ids };
-        MergeOperation { inner: inventory.track(inner_merge_operation) }
+    pub(crate) fn new(
+        inventory: &MergeOperationInventory,
+        target_opstamp: Opstamp,
+        segment_ids: Vec<SegmentId>,
+    ) -> MergeOperation {
+        let inner_merge_operation = InnerMergeOperation {
+            target_opstamp,
+            segment_ids,
+        };
+        MergeOperation {
+            inner: inventory.track(inner_merge_operation),
+        }
     }
 
     /// Returns the opstamp up to which we want to consume the delete queue and reflect their deletes.
+    #[allow(dead_code)]
     pub fn target_opstamp(&self) -> Opstamp {
         self.inner.target_opstamp
     }

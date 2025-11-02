@@ -25,6 +25,7 @@ pub use self::watch_event_router::{WatchCallback, WatchCallbackList, WatchHandle
 pub type WritePtr = BufWriter<Box<dyn TerminatingWrite>>;
 
 /// Outcome of the Garbage collection
+#[allow(dead_code)]
 pub struct GarbageCollectionResult {
     /// List of files that were deleted in this cycle
     pub deleted_files: Vec<PathBuf>,

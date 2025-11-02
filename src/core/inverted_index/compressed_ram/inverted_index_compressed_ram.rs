@@ -1,10 +1,9 @@
 use std::{borrow::Cow, path::PathBuf};
 
-use log::error;
-
 use crate::core::{
-    inverted_index::common::InvertedIndexMetrics, CompressedBlockType, CompressedPostingBuilder, CompressedPostingList, DimId, ElementRead, ElementType, InvertedIndexRam,
-    InvertedIndexRamAccess, PostingList, QuantizedParam, QuantizedWeight,
+    inverted_index::common::InvertedIndexMetrics, CompressedPostingBuilder, CompressedPostingList,
+    DimId, ElementRead, ElementType, InvertedIndexRam, InvertedIndexRamAccess, PostingList,
+    QuantizedWeight,
 };
 
 #[derive(Debug, Clone)]
@@ -19,12 +18,17 @@ impl<TW: QuantizedWeight> CompressedInvertedIndexRam<TW> {
         &self.postings
     }
 
+    #[allow(dead_code)]
     pub fn get(&self, dim_id: &DimId) -> Option<&CompressedPostingList<TW>> {
         self.postings.get(*dim_id as usize)
     }
 
     // TODO: Refine ram trait.
-    pub fn from_ram_index(ram_index: Cow<InvertedIndexRam<TW>>, _path: PathBuf, _segment_id: Option<&str>) -> crate::Result<Self> {
+    pub fn from_ram_index(
+        ram_index: Cow<InvertedIndexRam<TW>>,
+        _path: PathBuf,
+        _segment_id: Option<&str>,
+    ) -> crate::Result<Self> {
         let mut postings = Vec::with_capacity(ram_index.size());
         let element_type = ram_index.element_type();
 
@@ -32,10 +36,13 @@ impl<TW: QuantizedWeight> CompressedInvertedIndexRam<TW> {
 
         for dim_id in 0..ram_index.size() {
             // Get the posting list from the ram index.
-            let posting_list_in_ram: &PostingList<TW> = ram_index.get(&(dim_id as DimId)).unwrap_or(&empty_posting_list);
+            let posting_list_in_ram: &PostingList<TW> = ram_index
+                .get(&(dim_id as DimId))
+                .unwrap_or(&empty_posting_list);
 
             // Compress the posting list.
-            let mut compressed_posting_builder: CompressedPostingBuilder<TW, TW> = CompressedPostingBuilder::<TW, TW>::new(element_type, true, false)?;
+            let mut compressed_posting_builder: CompressedPostingBuilder<TW, TW> =
+                CompressedPostingBuilder::<TW, TW>::new(element_type, true, false)?;
 
             // TODO 这个流程可以优化，并不需要逐个的添加到 builder 里面
             for element in &posting_list_in_ram.elements {
@@ -56,7 +63,11 @@ impl<TW: QuantizedWeight> CompressedInvertedIndexRam<TW> {
             postings.push(compressed_posting_list);
         }
 
-        Ok(Self { postings, metrics: ram_index.metrics(), element_type })
+        Ok(Self {
+            postings,
+            metrics: ram_index.metrics(),
+            element_type,
+        })
     }
 }
 

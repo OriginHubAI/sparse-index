@@ -2,5 +2,6 @@
 target
 build
 datasets/*.json
+datasets/*.csv
 .cargo/config.toml
 build.rs

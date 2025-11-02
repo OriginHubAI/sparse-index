@@ -1,3 +1,4 @@
+use crate::{error_ck, info_ck};
 use once_cell::sync::OnceCell;
 use std::ffi::{c_char, c_int, CString};
 use std::thread;
@@ -25,29 +26,50 @@ fn to_cstring(s: String) -> CString {
 pub struct SparseIndexLogger;
 
 impl SparseIndexLogger {
-    pub fn update_log_callback(cell: &OnceCell<LogCallback>, callback: LogCallback) -> Result<(), String> {
+    pub fn update_log_callback(
+        cell: &OnceCell<LogCallback>,
+        callback: LogCallback,
+    ) -> Result<(), String> {
         let _ = cell.get_or_init(|| callback);
         Ok(())
     }
 
-    pub fn update_log4rs_handler(cell: &OnceCell<log4rs::Handle>, log_config: log4rs::Config) -> Result<(), String> {
+    pub fn update_log4rs_handler(
+        cell: &OnceCell<log4rs::Handle>,
+        log_config: log4rs::Config,
+    ) -> Result<(), String> {
         match cell.get() {
             Some(handle) => {
                 handle.set_config(log_config);
-                // INFO!("Successfully updated log handler.");
+                info_ck!("Successfully updated log handler.");
                 Ok(())
             }
-            None => {
-                let handle = log4rs::init_config(log_config).map_err(|e| format!("Failed to initialize log4rs: {}", e))?;
-                // INFO!("Successfully initialize log4rs handler.");
-                cell.set(handle).map_err(|_| "Failed to save log4rs handler to cell".to_string())
-            }
+            None => match log4rs::init_config(log_config) {
+                Ok(handle) => {
+                    info_ck!("Successfully initialize log4rs handler.");
+                    cell.set(handle)
+                        .map_err(|_| "Failed to save log4rs handler to cell".to_string())?;
+                    Ok(())
+                }
+                Err(e) => {
+                    if e.to_string().contains("attempted to set a logger after the logging system was already initialized") {
+                            info_ck!("Logger already initialized elsewhere. Skipping init.");
+                        } else {
+                            error_ck!("Failed to initialize log4rs: {}", e);
+                            return Err(format!("Failed to initialize log4rs: {}", e));
+                        }
+                    Ok(())
+                }
+            },
         }
     }
 
     fn get_thread_id() -> String {
         let thread_id: String = format!("{:?}", thread::current().id());
-        thread_id.chars().filter(|c| c.is_digit(10)).collect::<String>()
+        thread_id
+            .chars()
+            .filter(|c| c.is_digit(10))
+            .collect::<String>()
     }
 
     pub fn trigger_logger_callback(level: i8, message: String, callback: LogCallback) {
@@ -57,7 +79,11 @@ impl SparseIndexLogger {
         let thread_id: String = Self::get_thread_id();
         let thread_name: String = thread::current().name().unwrap_or("none").to_string();
 
-        let thread_info: String = if thread_name == "none" { format!("[tid:{}]", thread_id) } else { format!("[tid:{} - {}]", thread_id, thread_name) };
+        let thread_info: String = if thread_name == "none" {
+            format!("[tid:{}]", thread_id)
+        } else {
+            format!("[tid:{} - {}]", thread_id, thread_name)
+        };
 
         let thread_info_c = to_cstring(thread_info);
         let c_message = to_cstring(message);
@@ -99,7 +125,9 @@ mod tests {
     fn test_update_log4rs_handler() {
         // let _guard = TEST_MUTEX.lock().unwrap();
 
-        let stdout_appender = ConsoleAppender::builder().encoder(Box::new(PatternEncoder::new("{d} - {l} - {m}\n"))).build();
+        let stdout_appender = ConsoleAppender::builder()
+            .encoder(Box::new(PatternEncoder::new("{d} - {l} - {m}\n")))
+            .build();
 
         let log_config_info = Config::builder()
             .appender(Appender::builder().build("stdout", Box::new(stdout_appender)))
@@ -113,7 +141,9 @@ mod tests {
         assert!(!format!("{:?}", LOG4RS_HANDLE.get().unwrap()).contains("Info"));
 
         // ConsoleAppender doesn't impl Clone trait.
-        let stdout_appender = ConsoleAppender::builder().encoder(Box::new(PatternEncoder::new("{d} - {l} - {m}\n"))).build();
+        let stdout_appender = ConsoleAppender::builder()
+            .encoder(Box::new(PatternEncoder::new("{d} - {l} - {m}\n")))
+            .build();
 
         let log_config_debug = Config::builder()
             .appender(Appender::builder().build("stdout", Box::new(stdout_appender)))

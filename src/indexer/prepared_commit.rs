@@ -13,20 +13,27 @@ pub struct PreparedCommit<'a> {
 
 impl<'a> PreparedCommit<'a> {
     pub(crate) fn new(index_writer: &'a mut IndexWriter, opstamp: Opstamp) -> Self {
-        Self { index_writer, payload: None, opstamp }
+        Self {
+            index_writer,
+            payload: None,
+            opstamp,
+        }
     }
 
     /// Returns the opstamp associated with the prepared commit.
+    #[allow(dead_code)]
     pub fn opstamp(&self) -> Opstamp {
         self.opstamp
     }
 
     /// Adds an arbitrary payload to the commit.
+    #[allow(dead_code)]
     pub fn set_payload(&mut self, payload: &str) {
         self.payload = Some(payload.to_string())
     }
 
     /// Rollbacks any change.
+    #[allow(dead_code)]
     pub fn abort(self) -> crate::Result<Opstamp> {
         self.index_writer.rollback()
     }
@@ -44,6 +51,8 @@ impl<'a> PreparedCommit<'a> {
     /// At this point deletes have not been flushed yet.
     pub fn commit_future(self) -> FutureResult<Opstamp> {
         info!("committing {}", self.opstamp);
-        self.index_writer.segment_updater().schedule_commit(self.opstamp, self.payload)
+        self.index_writer
+            .segment_updater()
+            .schedule_commit(self.opstamp, self.payload)
     }
 }

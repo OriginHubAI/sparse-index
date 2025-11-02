@@ -1,10 +1,15 @@
 use crate::{
-    core::{BlockDecoder, ElementRead, ExtendedElement, GenericElement, PostingListIter, QuantizedWeight, SimpleElement, COMPRESSION_BLOCK_SIZE},
+    core::{
+        BlockDecoder, ElementRead, ExtendedElement, GenericElement, PostingListIter,
+        QuantizedWeight, SimpleElement, COMPRESSION_BLOCK_SIZE,
+    },
     RowId,
 };
 use std::marker::PhantomData;
 
-use super::{CompressedPostingListView, ExtendedCompressedPostingBlock, SimpleCompressedPostingBlock};
+use super::{
+    CompressedPostingListView, ExtendedCompressedPostingBlock, SimpleCompressedPostingBlock,
+};
 
 /// `TW` means wieght type stored in disk.
 /// `OW` means weight type before stored or quantized.
@@ -20,7 +25,14 @@ pub struct CompressedPostingListIterator<'a, OW: QuantizedWeight, TW: QuantizedW
 
 impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> CompressedPostingListIterator<'a, OW, TW> {
     pub fn new(posting: &CompressedPostingListView<'a, TW>) -> Self {
-        Self { posting: posting.clone(), is_uncompressed: false, row_ids_uncompressed_in_block: vec![], cursor: 0, decoder: BlockDecoder::default(), _tw: PhantomData }
+        Self {
+            posting: posting.clone(),
+            is_uncompressed: false,
+            row_ids_uncompressed_in_block: vec![],
+            cursor: 0,
+            decoder: BlockDecoder::default(),
+            _tw: PhantomData,
+        }
     }
 
     // TODO: make sure element returned should be current element, and then increase cursor, keep same with SimplePosting.Qzz
@@ -46,7 +58,9 @@ impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> CompressedPostingListIterator
     }
 }
 
-impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIter<OW, TW> for CompressedPostingListIterator<'a, OW, TW> {
+impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIter<OW, TW>
+    for CompressedPostingListIterator<'a, OW, TW>
+{
     fn peek(&mut self) -> Option<GenericElement<OW>> {
         // Boundary
         if self.cursor >= self.posting.row_ids_count as usize {
@@ -58,7 +72,14 @@ impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIter<OW, TW> for C
         if !self.is_uncompressed {
             // dynamic decompresse block in `CompressedPostingListView`
             // swallow error exception.
-            self.posting.uncompress_block(self.posting.compressed_block_type, block_idx, &mut self.decoder, &mut self.row_ids_uncompressed_in_block).unwrap_or_default();
+            self.posting
+                .uncompress_block(
+                    self.posting.compressed_block_type,
+                    block_idx,
+                    &mut self.decoder,
+                    &mut self.row_ids_uncompressed_in_block,
+                )
+                .unwrap_or_default();
             self.is_uncompressed = true;
         }
 
@@ -66,19 +87,33 @@ impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIter<OW, TW> for C
 
         match self.posting.compressed_block_type {
             super::CompressedBlockType::Simple => {
-                let block: &SimpleCompressedPostingBlock<TW> = &self.posting.simple_blocks[block_idx];
+                let block: &SimpleCompressedPostingBlock<TW> =
+                    &self.posting.simple_blocks[block_idx];
                 let row_id = self.row_ids_uncompressed_in_block[relative_row_id];
 
-                let raw_simple_element = GenericElement::SimpleElement(SimpleElement { row_id, weight: block.weights[relative_row_id] });
-                Some(raw_simple_element.convert_or_unquantize::<OW>(self.posting.quantization_params))
+                let raw_simple_element = GenericElement::SimpleElement(SimpleElement {
+                    row_id,
+                    weight: block.weights[relative_row_id],
+                });
+                Some(
+                    raw_simple_element
+                        .convert_or_unquantize::<OW>(self.posting.quantization_params),
+                )
             }
             super::CompressedBlockType::Extended => {
-                let block: &ExtendedCompressedPostingBlock<TW> = &self.posting.extended_blocks[block_idx];
+                let block: &ExtendedCompressedPostingBlock<TW> =
+                    &self.posting.extended_blocks[block_idx];
                 let row_id = self.row_ids_uncompressed_in_block[relative_row_id];
 
-                let raw_extended_element =
-                    GenericElement::ExtendedElement(ExtendedElement { row_id, weight: block.weights[relative_row_id], max_next_weight: block.max_next_weights[relative_row_id] });
-                Some(raw_extended_element.convert_or_unquantize::<OW>(self.posting.quantization_params))
+                let raw_extended_element = GenericElement::ExtendedElement(ExtendedElement {
+                    row_id,
+                    weight: block.weights[relative_row_id],
+                    max_next_weight: block.max_next_weights[relative_row_id],
+                });
+                Some(
+                    raw_extended_element
+                        .convert_or_unquantize::<OW>(self.posting.quantization_params),
+                )
             }
         }
     }
@@ -128,14 +163,23 @@ impl<'a, OW: QuantizedWeight, TW: QuantizedWeight> PostingListIter<OW, TW> for C
 
 #[cfg(test)]
 mod test {
-    use super::super::test::{get_compressed_posting_iterator, mock_build_compressed_posting, mock_compressed_posting_from_sequence_elements};
+    use super::super::test::{
+        get_compressed_posting_iterator, mock_build_compressed_posting,
+        mock_compressed_posting_from_sequence_elements,
+    };
     use crate::{
-        core::{CompressedPostingListView, ElementRead, ElementType, PostingListIter, QuantizedWeight},
+        core::{
+            CompressedPostingListView, ElementRead, ElementType, PostingListIter, QuantizedWeight,
+        },
         RowId,
     };
 
-    fn inner_test_iterator_clone_from_view<OW: QuantizedWeight, TW: QuantizedWeight>(count: usize, element_type: ElementType) {
-        let (cmp_posting, _) = mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
+    fn inner_test_iterator_clone_from_view<OW: QuantizedWeight, TW: QuantizedWeight>(
+        count: usize,
+        element_type: ElementType,
+    ) {
+        let (cmp_posting, _) =
+            mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
 
         // Get references from cmp_posting.
         let row_ids_ref = cmp_posting.row_ids_compressed.as_slice();
@@ -146,17 +190,35 @@ mod test {
         let cmp_posting_view: CompressedPostingListView<'_, TW> = cmp_posting.view();
 
         // Assert the address of [`row_ids_compressed`, `simple_blocks`, `extended_blocks`] in cmp_posting.view() is same with cmp_posting.
-        assert!(std::ptr::addr_eq(row_ids_ref as *const _, cmp_posting_view.row_ids_compressed as *const _));
-        assert!(std::ptr::addr_eq(simple_blocks_ref as *const _, cmp_posting_view.simple_blocks as *const _));
-        assert!(std::ptr::addr_eq(extend_blocks_ref as *const _, cmp_posting_view.extended_blocks as *const _));
+        assert!(std::ptr::addr_eq(
+            row_ids_ref as *const _,
+            cmp_posting_view.row_ids_compressed as *const _
+        ));
+        assert!(std::ptr::addr_eq(
+            simple_blocks_ref as *const _,
+            cmp_posting_view.simple_blocks as *const _
+        ));
+        assert!(std::ptr::addr_eq(
+            extend_blocks_ref as *const _,
+            cmp_posting_view.extended_blocks as *const _
+        ));
 
         // Create iterator from this cmp_posting.view().
         let iterator = get_compressed_posting_iterator::<OW, TW>(&cmp_posting);
 
         // Assert the address of [`row_ids_compressed`, `simple_blocks`, `extended_blocks`] in iterator is same with cmp_posting.view().
-        assert!(std::ptr::addr_eq(cmp_posting_view.row_ids_compressed as *const _, iterator.posting.row_ids_compressed as *const _));
-        assert!(std::ptr::addr_eq(cmp_posting_view.simple_blocks as *const _, iterator.posting.simple_blocks as *const _));
-        assert!(std::ptr::addr_eq(cmp_posting_view.extended_blocks as *const _, iterator.posting.extended_blocks as *const _));
+        assert!(std::ptr::addr_eq(
+            cmp_posting_view.row_ids_compressed as *const _,
+            iterator.posting.row_ids_compressed as *const _
+        ));
+        assert!(std::ptr::addr_eq(
+            cmp_posting_view.simple_blocks as *const _,
+            iterator.posting.simple_blocks as *const _
+        ));
+        assert!(std::ptr::addr_eq(
+            cmp_posting_view.extended_blocks as *const _,
+            iterator.posting.extended_blocks as *const _
+        ));
     }
 
     #[test]
@@ -180,16 +242,26 @@ mod test {
         inner_test_iterator_clone_from_view::<u8, u8>(20097, ElementType::EXTENDED);
     }
 
-    fn inner_test_iterator_peek_and_next<OW: QuantizedWeight, TW: QuantizedWeight>(count: usize, element_type: ElementType) {
-        let (cmp_posting, elements) = mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
+    fn inner_test_iterator_peek_and_next<OW: QuantizedWeight, TW: QuantizedWeight>(
+        count: usize,
+        element_type: ElementType,
+    ) {
+        let (cmp_posting, elements) =
+            mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
         let mut cmp_iterator = get_compressed_posting_iterator::<OW, TW>(&cmp_posting);
 
         while let Some(peek_element) = cmp_iterator.peek() {
             assert_eq!(peek_element.row_id(), elements[cmp_iterator.cursor()].0);
             if cmp_posting.quantization_params.is_some() {
-                assert!(cmp_posting.quantization_params.unwrap().approximately_eq(peek_element.weight(), OW::from_f32(elements[cmp_iterator.cursor()].1)));
+                assert!(cmp_posting.quantization_params.unwrap().approximately_eq(
+                    peek_element.weight(),
+                    OW::from_f32(elements[cmp_iterator.cursor()].1)
+                ));
             } else {
-                assert_eq!(peek_element.weight(), OW::from_f32(elements[cmp_iterator.cursor()].1));
+                assert_eq!(
+                    peek_element.weight(),
+                    OW::from_f32(elements[cmp_iterator.cursor()].1)
+                );
             }
             cmp_iterator.next();
         }
@@ -216,16 +288,26 @@ mod test {
         inner_test_iterator_peek_and_next::<u8, u8>(20097, ElementType::EXTENDED);
     }
 
-    fn inner_test_iterator_next<OW: QuantizedWeight, TW: QuantizedWeight>(count: usize, element_type: ElementType) {
-        let (cmp_posting, elements) = mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
+    fn inner_test_iterator_next<OW: QuantizedWeight, TW: QuantizedWeight>(
+        count: usize,
+        element_type: ElementType,
+    ) {
+        let (cmp_posting, elements) =
+            mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
         let mut cmp_iterator = get_compressed_posting_iterator::<OW, TW>(&cmp_posting);
 
         while let Some(peek_element) = cmp_iterator.next() {
             assert_eq!(peek_element.row_id(), elements[cmp_iterator.cursor() - 1].0);
             if cmp_posting.quantization_params.is_some() {
-                assert!(cmp_posting.quantization_params.unwrap().approximately_eq(peek_element.weight(), OW::from_f32(elements[cmp_iterator.cursor() - 1].1)));
+                assert!(cmp_posting.quantization_params.unwrap().approximately_eq(
+                    peek_element.weight(),
+                    OW::from_f32(elements[cmp_iterator.cursor() - 1].1)
+                ));
             } else {
-                assert_eq!(peek_element.weight(), OW::from_f32(elements[cmp_iterator.cursor() - 1].1));
+                assert_eq!(
+                    peek_element.weight(),
+                    OW::from_f32(elements[cmp_iterator.cursor() - 1].1)
+                );
             }
         }
     }
@@ -251,8 +333,12 @@ mod test {
         inner_test_iterator_next::<u8, u8>(20097, ElementType::EXTENDED);
     }
 
-    fn inner_test_last_id<OW: QuantizedWeight, TW: QuantizedWeight>(count: usize, element_type: ElementType) {
-        let (cmp_posting, _) = mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
+    fn inner_test_last_id<OW: QuantizedWeight, TW: QuantizedWeight>(
+        count: usize,
+        element_type: ElementType,
+    ) {
+        let (cmp_posting, _) =
+            mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
         let cmp_iterator = get_compressed_posting_iterator::<OW, TW>(&cmp_posting);
         if count == 0 {
             assert!(cmp_iterator.last_id().is_none());
@@ -271,8 +357,12 @@ mod test {
         inner_test_last_id::<f32, f32>(20097, ElementType::SIMPLE);
     }
 
-    fn inner_test_remains_by_peek_and_next<OW: QuantizedWeight, TW: QuantizedWeight>(count: usize, element_type: ElementType) {
-        let (cmp_posting, _) = mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
+    fn inner_test_remains_by_peek_and_next<OW: QuantizedWeight, TW: QuantizedWeight>(
+        count: usize,
+        element_type: ElementType,
+    ) {
+        let (cmp_posting, _) =
+            mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
         let mut cmp_iterator = get_compressed_posting_iterator::<OW, TW>(&cmp_posting);
         assert_eq!(cmp_iterator.remains(), count);
 
@@ -284,8 +374,12 @@ mod test {
         }
     }
 
-    fn inner_test_remains_by_next<OW: QuantizedWeight, TW: QuantizedWeight>(count: usize, element_type: ElementType) {
-        let (cmp_posting, _) = mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
+    fn inner_test_remains_by_next<OW: QuantizedWeight, TW: QuantizedWeight>(
+        count: usize,
+        element_type: ElementType,
+    ) {
+        let (cmp_posting, _) =
+            mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
         let mut cmp_iterator = get_compressed_posting_iterator::<OW, TW>(&cmp_posting);
         assert_eq!(cmp_iterator.remains(), count);
 
@@ -309,8 +403,15 @@ mod test {
         inner_test_remains_by_next::<f32, f32>(20097, ElementType::SIMPLE);
     }
 
-    fn inner_test_for_each_till_row_id<OW: QuantizedWeight, TW: QuantizedWeight>(element_type: ElementType, element_total_count: usize, element_iter_count: usize) {
-        let (cmp_posting, elements) = mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, element_total_count);
+    fn inner_test_for_each_till_row_id<OW: QuantizedWeight, TW: QuantizedWeight>(
+        element_type: ElementType,
+        element_total_count: usize,
+        element_iter_count: usize,
+    ) {
+        let (cmp_posting, elements) = mock_compressed_posting_from_sequence_elements::<OW, TW>(
+            element_type,
+            element_total_count,
+        );
         let mut cmp_iterator = get_compressed_posting_iterator::<OW, TW>(&cmp_posting);
         assert_eq!(cmp_iterator.remains(), elements.len());
 
@@ -322,7 +423,10 @@ mod test {
         cmp_iterator.for_each_till_row_id(element_iter_count as RowId, |e| {
             assert_eq!(e.row_id(), elements[elements_idx].0);
             if cmp_posting.quantization_params.is_some() {
-                assert!(cmp_posting.quantization_params.unwrap().approximately_eq(e.weight(), OW::from_f32(elements[elements_idx].1)));
+                assert!(cmp_posting
+                    .quantization_params
+                    .unwrap()
+                    .approximately_eq(e.weight(), OW::from_f32(elements[elements_idx].1)));
             } else {
                 assert_eq!(e.weight(), OW::from_f32(elements[elements_idx].1));
             }
@@ -354,7 +458,8 @@ mod test {
         expected_cursor: usize,
         can_find: bool,
     ) {
-        let (cmp_posting, _) = mock_build_compressed_posting::<OW, TW>(element_type, elements.clone());
+        let (cmp_posting, _) =
+            mock_build_compressed_posting::<OW, TW>(element_type, elements.clone());
         let mut cmp_iterator = get_compressed_posting_iterator::<OW, TW>(&cmp_posting);
         assert_eq!(cmp_iterator.remains(), elements.len());
         assert_eq!(cmp_iterator.cursor(), 0);
@@ -369,7 +474,10 @@ mod test {
             assert_eq!(element.row_id(), elements[expected_cursor].0);
             // Assert weights is equal.
             if cmp_posting.quantization_params.is_some() {
-                assert!(cmp_posting.quantization_params.unwrap().approximately_eq(element.weight(), OW::from_f32(elements[expected_cursor].1)));
+                assert!(cmp_posting
+                    .quantization_params
+                    .unwrap()
+                    .approximately_eq(element.weight(), OW::from_f32(elements[expected_cursor].1)));
             } else {
                 assert_eq!(element.weight(), OW::from_f32(elements[expected_cursor].1));
             }
@@ -380,7 +488,15 @@ mod test {
 
     #[test]
     fn test_skip_to() {
-        let elements = vec![(2, 0.2), (3, 0.3), (6, 0.6), (7, 0.7), (8, 0.8), (9, 0.9), (10, 1.0)];
+        let elements = vec![
+            (2, 0.2),
+            (3, 0.3),
+            (6, 0.6),
+            (7, 0.7),
+            (8, 0.8),
+            (9, 0.9),
+            (10, 1.0),
+        ];
         inner_test_skip_to::<f32, f32>(ElementType::SIMPLE, elements.clone(), 0, 0, false);
         inner_test_skip_to::<f32, f32>(ElementType::EXTENDED, elements.clone(), 8, 4, true);
         inner_test_skip_to::<f32, f32>(ElementType::EXTENDED, elements.clone(), 5, 2, false);
@@ -390,8 +506,12 @@ mod test {
         inner_test_skip_to::<u8, u8>(ElementType::SIMPLE, elements.clone(), 5, 2, false);
     }
 
-    fn inner_test_skip_to_end<OW: QuantizedWeight, TW: QuantizedWeight>(element_type: ElementType, count: usize) {
-        let (cmp_posting, elements) = mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
+    fn inner_test_skip_to_end<OW: QuantizedWeight, TW: QuantizedWeight>(
+        element_type: ElementType,
+        count: usize,
+    ) {
+        let (cmp_posting, elements) =
+            mock_compressed_posting_from_sequence_elements::<OW, TW>(element_type, count);
         let mut cmp_iterator = get_compressed_posting_iterator::<OW, TW>(&cmp_posting);
         assert_eq!(cmp_iterator.remains(), elements.len());
         assert_eq!(cmp_iterator.cursor(), 0);
@@ -403,7 +523,10 @@ mod test {
         let last_element = cmp_iterator.peek().unwrap();
         assert_eq!(last_element.row_id(), elements[count - 1].0);
         if cmp_posting.quantization_params.is_some() {
-            assert!(cmp_posting.quantization_params.unwrap().approximately_eq(last_element.weight(), OW::from_f32(elements[count - 1].1)));
+            assert!(cmp_posting
+                .quantization_params
+                .unwrap()
+                .approximately_eq(last_element.weight(), OW::from_f32(elements[count - 1].1)));
         } else {
             assert_eq!(last_element.weight(), OW::from_f32(elements[count - 1].1));
         }
@@ -412,7 +535,10 @@ mod test {
         let next_element = cmp_iterator.next().unwrap();
         assert_eq!(next_element.row_id(), elements[count - 1].0);
         if cmp_posting.quantization_params.is_some() {
-            assert!(cmp_posting.quantization_params.unwrap().approximately_eq(next_element.weight(), OW::from_f32(elements[count - 1].1)));
+            assert!(cmp_posting
+                .quantization_params
+                .unwrap()
+                .approximately_eq(next_element.weight(), OW::from_f32(elements[count - 1].1)));
         } else {
             assert_eq!(next_element.weight(), OW::from_f32(elements[count - 1].1));
         }

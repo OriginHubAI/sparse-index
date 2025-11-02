@@ -32,6 +32,7 @@ impl LogMergePolicy {
     }
 
     /// Set the minimum number of segments that may be merged together.
+    #[allow(dead_code)]
     pub fn set_min_num_segments(&mut self, min_num_segments: usize) {
         self.min_num_segments = min_num_segments;
     }
@@ -39,12 +40,14 @@ impl LogMergePolicy {
     /// Set the maximum number docs in a segment for it to be considered for
     /// merging. A segment can still reach more than max_docs, by merging many
     /// smaller ones.
+    #[allow(dead_code)]
     pub fn set_max_docs_before_merge(&mut self, max_docs_merge_size: usize) {
         self.max_docs_before_merge = max_docs_merge_size;
     }
 
     /// Set the minimum segment size under which all segment belong
     /// to the same level.
+    #[allow(dead_code)]
     pub fn set_min_layer_size(&mut self, min_layer_size: u32) {
         self.min_layer_size = min_layer_size;
     }
@@ -56,6 +59,7 @@ impl LogMergePolicy {
     /// level_log_size define the factor by which one should multiply the limit
     /// to reach a level, in order to get the limit to reach the following
     /// level.
+    #[allow(dead_code)]
     pub fn set_level_log_size(&mut self, level_log_size: f64) {
         self.level_log_size = level_log_size;
     }
@@ -78,7 +82,7 @@ impl MergePolicy for LogMergePolicy {
         let mut current_max_log_size = f64::MAX;
         let mut levels = vec![];
         // Group by log size
-        for (_, merge_group) in &size_sorted_segments.into_iter().group_by(|segment| {
+        for (_, merge_group) in &size_sorted_segments.into_iter().chunk_by(|segment| {
             let segment_log_size = f64::from(self.clip_min_size(segment.alive_rows_count())).log2();
             if segment_log_size < (current_max_log_size - self.level_log_size) {
                 // update current_max_log_size to create a new group
@@ -91,10 +95,17 @@ impl MergePolicy for LogMergePolicy {
         }
 
         // Filter and generate merge candidates
-        let candidates: Vec<MergeCandidate> =
-            levels.iter().filter(|level| level.len() >= self.min_num_segments).map(|segments| MergeCandidate(segments.iter().map(|&seg| seg.id()).collect())).collect();
+        let candidates: Vec<MergeCandidate> = levels
+            .iter()
+            .filter(|level| level.len() >= self.min_num_segments)
+            .map(|segments| MergeCandidate(segments.iter().map(|&seg| seg.id()).collect()))
+            .collect();
 
-        debug!("[compute_merge_candidates] input segments size:{}, generate candidates size:{}", segments.len(), candidates.clone().len());
+        debug!(
+            "[compute_merge_candidates] input segments size:{}, generate candidates size:{}",
+            segments.len(),
+            candidates.clone().len()
+        );
         return candidates;
     }
 }

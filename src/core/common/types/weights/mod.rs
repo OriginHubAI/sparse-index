@@ -35,8 +35,12 @@ impl PartialEq for QuantizedParam {
 impl Eq for QuantizedParam {}
 
 impl QuantizedParam {
+    #[allow(dead_code)]
     pub fn from_minmax(min: f32, max: f32) -> Self {
-        Self { min, diff256: (max - min) / 255.0 }
+        Self {
+            min,
+            diff256: (max - min) / 255.0,
+        }
     }
 
     pub fn min_precision(&self) -> f32 {
@@ -62,7 +66,10 @@ impl QuantizedParam {
 
 impl Default for QuantizedParam {
     fn default() -> Self {
-        Self { min: 0.0, diff256: (0.0 - 0.0) / 255.0 }
+        Self {
+            min: 0.0,
+            diff256: (0.0 - 0.0) / 255.0,
+        }
     }
 }
 

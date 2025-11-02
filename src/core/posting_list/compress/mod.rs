@@ -17,7 +17,10 @@ mod test {
     use rand::Rng;
 
     use crate::{
-        core::{posting_list::encoder::VIntDecoder, BlockDecoder, ElementType, QuantizedParam, QuantizedWeight, COMPRESSION_BLOCK_SIZE},
+        core::{
+            posting_list::encoder::VIntDecoder, BlockDecoder, ElementType, QuantizedParam,
+            QuantizedWeight, COMPRESSION_BLOCK_SIZE,
+        },
         RowId,
     };
 
@@ -27,7 +30,8 @@ mod test {
         element_type: ElementType,
         elements: Vec<(RowId, f32)>,
     ) -> (CompressedPostingList<TW>, Option<QuantizedParam>) {
-        let mut builder = CompressedPostingBuilder::<OW, TW>::new(element_type, true, false).expect("");
+        let mut builder =
+            CompressedPostingBuilder::<OW, TW>::new(element_type, true, false).expect("");
         for (row_id, weight) in elements {
             builder.add(row_id, weight);
         }
@@ -55,17 +59,26 @@ mod test {
         enlarged
     }
 
-    pub(super) fn mock_compressed_posting_from_sequence_elements<OW: QuantizedWeight, TW: QuantizedWeight>(
+    pub(super) fn mock_compressed_posting_from_sequence_elements<
+        OW: QuantizedWeight,
+        TW: QuantizedWeight,
+    >(
         element_type: ElementType,
         count: usize,
     ) -> (CompressedPostingList<TW>, Vec<(u32, f32)>) {
         #[rustfmt::skip]
         let mut elements: Vec<(u32, f32)> = Vec::new();
         for row_id in 1..=count {
-            elements.push((row_id as u32, format!("{:.3}", generate_random_float()).parse::<f32>().unwrap()));
+            elements.push((
+                row_id as u32,
+                format!("{:.3}", generate_random_float())
+                    .parse::<f32>()
+                    .unwrap(),
+            ));
         }
 
-        let (cmp_posting, _) = mock_build_compressed_posting::<OW, TW>(element_type, elements.clone());
+        let (cmp_posting, _) =
+            mock_build_compressed_posting::<OW, TW>(element_type, elements.clone());
         (cmp_posting, elements)
     }
 
@@ -77,7 +90,12 @@ mod test {
             return elements;
         }
         // Init first element
-        elements.push((1, format!("{:.3}", generate_random_float()).parse::<f32>().unwrap()));
+        elements.push((
+            1,
+            format!("{:.3}", generate_random_float())
+                .parse::<f32>()
+                .unwrap(),
+        ));
 
         for _ in 2..=count {
             let row_id = elements.last().unwrap().0
@@ -85,7 +103,12 @@ mod test {
                     true => generate_random_int(1, 128),
                     false => 1,
                 };
-            elements.push((row_id as u32, format!("{:.3}", generate_random_float()).parse::<f32>().unwrap()));
+            elements.push((
+                row_id as u32,
+                format!("{:.3}", generate_random_float())
+                    .parse::<f32>()
+                    .unwrap(),
+            ));
         }
         elements
     }
@@ -111,7 +134,9 @@ mod test {
         iterators
     }
 
-    pub(super) fn uncompress_row_ids_from_compressed_posting<TW: QuantizedWeight>(compressed_posting: &CompressedPostingList<TW>) -> Vec<u32> {
+    pub(super) fn uncompress_row_ids_from_compressed_posting<TW: QuantizedWeight>(
+        compressed_posting: &CompressedPostingList<TW>,
+    ) -> Vec<u32> {
         let row_ids_count = compressed_posting.row_ids_count;
         let mut row_ids_restore: Vec<u32> = Vec::with_capacity(row_ids_count as usize);
         // 手动 uncompress row_ids
@@ -121,8 +146,10 @@ mod test {
         match compressed_posting.compressed_block_type {
             super::CompressedBlockType::Simple => {
                 for simple_block in &compressed_posting.simple_blocks {
-                    let row_ids_compressed_in_block =
-                        &row_ids_compressed[simple_block.block_offset as usize..(simple_block.block_offset as usize + simple_block.row_ids_compressed_size as usize)];
+                    let row_ids_compressed_in_block = &row_ids_compressed[simple_block.block_offset
+                        as usize
+                        ..(simple_block.block_offset as usize
+                            + simple_block.row_ids_compressed_size as usize)];
                     let mut row_ids_uncompressed = inner_uncompress_row_ids(
                         &mut decoder,
                         simple_block.row_id_start,
@@ -136,8 +163,10 @@ mod test {
             }
             super::CompressedBlockType::Extended => {
                 for extend_block in &compressed_posting.extended_blocks {
-                    let row_ids_compressed_in_block =
-                        &row_ids_compressed[extend_block.block_offset as usize..(extend_block.block_offset as usize + extend_block.row_ids_compressed_size as usize)];
+                    let row_ids_compressed_in_block = &row_ids_compressed[extend_block.block_offset
+                        as usize
+                        ..(extend_block.block_offset as usize
+                            + extend_block.row_ids_compressed_size as usize)];
                     let mut row_ids_uncompressed = inner_uncompress_row_ids(
                         &mut decoder,
                         extend_block.row_id_start,
@@ -163,12 +192,23 @@ mod test {
         row_ids_compressed_in_block: &[u8],
     ) -> Vec<u32> {
         let consumed_bytes: usize = match row_ids_count as usize == COMPRESSION_BLOCK_SIZE {
-            true => decoder.uncompress_block_sorted(row_ids_compressed_in_block, row_id_start.checked_sub(1).unwrap_or(0), num_bits, true),
-            false => decoder.uncompress_vint_sorted(row_ids_compressed_in_block, row_id_start.checked_sub(1).unwrap_or(0), row_ids_count as usize, RowId::MAX),
+            true => decoder.uncompress_block_sorted(
+                row_ids_compressed_in_block,
+                row_id_start.checked_sub(1).unwrap_or(0),
+                num_bits,
+                true,
+            ),
+            false => decoder.uncompress_vint_sorted(
+                row_ids_compressed_in_block,
+                row_id_start.checked_sub(1).unwrap_or(0),
+                row_ids_count as usize,
+                RowId::MAX,
+            ),
         };
 
         assert_eq!(consumed_bytes, row_ids_compressed_size as usize);
-        let row_ids_uncompressed: Vec<u32> = match row_ids_count as usize == COMPRESSION_BLOCK_SIZE {
+        let row_ids_uncompressed: Vec<u32> = match row_ids_count as usize == COMPRESSION_BLOCK_SIZE
+        {
             true => {
                 let res: &[u32; COMPRESSION_BLOCK_SIZE] = decoder.full_output();
                 res.to_vec()

@@ -19,7 +19,11 @@ pub struct ExtendedElement<W: QuantizedWeight> {
 
 impl<W: QuantizedWeight> std::fmt::Display for ExtendedElement<W> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "(row_id: {}, weight: {:?}, max_next_weight: {:?})", self.row_id, self.weight, self.max_next_weight)
+        write!(
+            f,
+            "(row_id: {}, weight: {:?}, max_next_weight: {:?})",
+            self.row_id, self.weight, self.max_next_weight
+        )
     }
 }
 
@@ -74,19 +78,31 @@ impl<'a, W: QuantizedWeight> ElementSlice<'a, W> for &'a [ExtendedElement<W>] {
 
 impl<W: QuantizedWeight> ExtendedElement<W> {
     pub fn new(row_id: RowId, weight: DimWeight) -> Self {
-        Self { row_id, weight: W::from_f32(weight), max_next_weight: W::from_f32(super::DEFAULT_MAX_NEXT_WEIGHT) }
+        Self {
+            row_id,
+            weight: W::from_f32(weight),
+            max_next_weight: W::from_f32(super::DEFAULT_MAX_NEXT_WEIGHT),
+        }
     }
 }
 
 impl<W: QuantizedWeight> Default for ExtendedElement<W> {
     fn default() -> Self {
-        Self { row_id: 0, weight: W::MINIMUM(), max_next_weight: W::MINIMUM() }
+        Self {
+            row_id: 0,
+            weight: W::MINIMUM(),
+            max_next_weight: W::MINIMUM(),
+        }
     }
 }
 
 impl<W: QuantizedWeight> From<super::SimpleElement<W>> for ExtendedElement<W> {
     fn from(value: super::SimpleElement<W>) -> Self {
-        Self { row_id: value.row_id, weight: value.weight, max_next_weight: W::from_f32(super::DEFAULT_MAX_NEXT_WEIGHT) }
+        Self {
+            row_id: value.row_id,
+            weight: value.weight,
+            max_next_weight: W::from_f32(super::DEFAULT_MAX_NEXT_WEIGHT),
+        }
     }
 }
 #[cfg(test)]
@@ -156,7 +172,10 @@ mod tests {
     #[test]
     fn test_from_simple_element() {
         // Create an SimpleElement with some initial values.
-        let extended = SimpleElement { row_id: 1, weight: f32::MIN };
+        let extended = SimpleElement {
+            row_id: 1,
+            weight: f32::MIN,
+        };
 
         // Convert SimpleElement into ExtendedElement.
         let simple_element: ExtendedElement<f32> = extended.into();
